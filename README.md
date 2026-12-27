@@ -1,6 +1,6 @@
 # AutoClips Worker
 
-A small, open-source worker that turns an **already-authorized video file** into an Arabic-captioned vertical MP4 preview.
+A small worker that turns an **already-authorized video file** into an Arabic-captioned vertical MP4 preview and can optionally sync job state to a Notion request page.
 
 ## Safety boundary
 
@@ -14,22 +14,51 @@ A small, open-source worker that turns an **already-authorized video file** into
 
 The container runs an authenticated FastAPI service with a SQLite job ledger. Uploads are limited to 200 MB by default; source videos are limited to 15 minutes and the target preview is 60 seconds.
 
-Generate a strong API key (at least 32 characters) and start the service:
+Generate secrets locally; never commit them:
 
 ```bash
 export AUTOCLIPS_API_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(48))')"
+export AUTOCLIPS_PREVIEW_SIGNING_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(48))')"
+export AUTOCLIPS_PUBLIC_API_BASE_URL="https://YOUR-HTTPS-HOST"
 mkdir -p data
 docker build -t autoclips-worker .
 docker run --rm -p 8000:8000 \
   -e AUTOCLIPS_API_KEY="$AUTOCLIPS_API_KEY" \
+  -e AUTOCLIPS_PREVIEW_SIGNING_KEY="$AUTOCLIPS_PREVIEW_SIGNING_KEY" \
+  -e AUTOCLIPS_PUBLIC_API_BASE_URL="$AUTOCLIPS_PUBLIC_API_BASE_URL" \
+  -e AUTOCLIPS_DATA_DIR=/opt/autoclips/data \
   -v "$PWD/data:/opt/autoclips/data" \
   autoclips-worker
 ```
 
+### Optional Notion status synchronization
+
+Create a Notion internal integration, share the AutoClips request database with it, and store its secret only as the server environment variable `NOTION_API_TOKEN`. Never put this token in GitHub source, a public repository, or a Notion text field. The integration needs permission to update pages in the request database.
+
+When a file is uploaded, include the Notion request page ID as a multipart field:
+
+```bash
+curl -X POST "$AUTOCLIPS_PUBLIC_API_BASE_URL/api/v1/jobs" \
+  -H "X-API-Key: $AUTOCLIPS_API_KEY" \
+  -F "file=@authorized-video.mp4" \
+  -F "notion_page_id=NOTION_PAGE_UUID"
+```
+
+The worker updates these exact Notion properties:
+- `الحالة`: في الانتظار → قيد المعالجة → المعاينة جاهزة (or فشل).
+- `رابط المعاينة`: a signed preview link, only when both the public HTTPS base URL and a signing key are configured.
+- `ملاحظات / الخطأ`: a short job reference or safe error message.
+
+Preview links are bearer links signed with HMAC-SHA256 and expire after 7 days by default. Change `AUTOCLIPS_PREVIEW_TOKEN_TTL_SECONDS` to adjust the lifetime. Anyone who receives a valid link can view that preview until it expires, so treat it as private. If signed preview access is not configured, the preview endpoint remains API-key protected and Notion will not receive a public preview URL.
+
+The Notion sync is best-effort: a Notion API outage does not cancel video processing. Check the private server log if the Notion status does not update. The Notion integration must be explicitly shared with the target database; a ChatGPT Notion connection alone is not an API token for this worker.
+
+### Upload and inspect jobs
+
 Upload an authorized source file:
 
 ```bash
-curl -X POST http://localhost:8000/api/v1/jobs \
+curl -X POST "$AUTOCLIPS_PUBLIC_API_BASE_URL/api/v1/jobs" \
   -H "X-API-Key: $AUTOCLIPS_API_KEY" \
   -F "file=@authorized-video.mp4"
 ```
@@ -37,14 +66,14 @@ curl -X POST http://localhost:8000/api/v1/jobs \
 The response includes a `job_id` and `status_url`. Poll the status endpoint:
 
 ```bash
-curl http://localhost:8000/api/v1/jobs/JOB_ID \
+curl "$AUTOCLIPS_PUBLIC_API_BASE_URL/api/v1/jobs/JOB_ID" \
   -H "X-API-Key: $AUTOCLIPS_API_KEY"
 ```
 
-When the status is `preview_ready`, fetch the preview URL from the response:
+When the status is `preview_ready`, use the signed `preview_url` when configured. Otherwise, fetch the preview endpoint with the API key:
 
 ```bash
-curl http://localhost:8000/api/v1/jobs/JOB_ID/preview \
+curl "$AUTOCLIPS_PUBLIC_API_BASE_URL/api/v1/jobs/JOB_ID/preview" \
   -H "X-API-Key: $AUTOCLIPS_API_KEY" \
   --output preview.mp4
 ```
@@ -71,7 +100,7 @@ python -m autoclips_worker.cli /absolute/path/to/authorized-video.mp4 --output-d
 
 ## What is not connected yet
 
-This repository is a processing component, not a deployed cloud service. It does not yet connect to Notion, fetch source videos from YouTube, maintain a durable distributed queue, or publish to YouTube. Those capabilities require a separate private gateway, hosting, credentials, and explicit approval workflow.
+This repository is a processing component, not a deployed cloud service. It does not fetch source videos from YouTube or publish to YouTube. The Notion sync is optional and only runs after a client uploads a video file and supplies the corresponding Notion page ID. A Notion database automation or a separate authenticated client is still needed to initiate uploads from the Notion queue. YouTube OAuth publishing, manual approval enforcement, a durable queue, and hosting remain separate tasks.
 
 ## Continuous integration
 
@@ -83,4 +112,4 @@ The public repository runs Python compilation and unit tests on pushes, pull req
 python -m unittest discover -s tests -v
 ```
 
-Tests cover highlight-window selection, subtitle generation, API key enforcement, safe error handling, source cleanup, and recovery of interrupted jobs. They do not download, process, or publish any real video.
+Tests cover highlight-window selection, subtitle generation, API key enforcement, safe error handling, source cleanup, interrupted-job recovery, Notion page ID validation, and signed preview tokens. They do not download, process, or publish any real video.
