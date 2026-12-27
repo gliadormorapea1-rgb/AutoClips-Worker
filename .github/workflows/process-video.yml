@@ -1,0 +1,64 @@
+name: Process one authorized video (manual)
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_url:
+        description: "Direct public HTTPS video-file URL only; no YouTube page, no query string, no signed/private link"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: autoclips-manual-processing
+  cancel-in-progress: false
+
+jobs:
+  process:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Explain public-run visibility
+        run: |
+          echo "This is a public repository. Workflow inputs, logs, and artifacts may be visible to repository visitors."
+          echo "Use only non-sensitive public source media and a direct HTTPS file URL without credentials or query tokens."
+          echo "YouTube watch URLs are not supported. No upload or YouTube publishing happens in this workflow."
+
+      - name: Check out worker
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install FFmpeg and Arabic fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-noto-core
+
+      - name: Install worker dependencies
+        run: python -m pip install --disable-pip-version-check -r requirements.txt
+
+      - name: Download public direct video file
+        env:
+          SOURCE_URL: ${{ inputs.source_url }}
+        run: |
+          python -m autoclips_worker.download_source "$SOURCE_URL" --output-dir input --max-mb 200
+
+      - name: Create Arabic vertical preview
+        run: |
+          mkdir -p output
+          python -m autoclips_worker.cli input/authorized-source.* --output-dir output --target-seconds 60 --max-source-seconds 900
+
+      - name: Upload preview artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: autoclips-preview-${{ github.run_id }}
+          path: output/*.mp4
+          if-no-files-found: error
+          retention-days: 1
