@@ -74,6 +74,14 @@ async def require_api_key(x_api_key: str = Header(default="")) -> None:
         raise HTTPException(status_code=401, detail="Invalid or missing X-API-Key")
 
 
+def require_rights_confirmation(confirmed: bool) -> None:
+    if not confirmed:
+        raise HTTPException(
+            status_code=400,
+            detail="Confirm that you own this video or have explicit permission to reuse it.",
+        )
+
+
 def validate_upload_name(filename: str | None) -> str:
     suffix = Path(filename or "").suffix.lower()
     if suffix not in ALLOWED_SUFFIXES:
@@ -147,11 +155,15 @@ def sync_notion_safely(
     *,
     preview_url: str | None = None,
     note: str | None = None,
+    rights_confirmed: bool = False,
 ) -> None:
     if not page_id:
         return
     try:
-        update_notion_page(page_id, status, preview_url=preview_url, note=note)
+        update_notion_page(
+            page_id, status, preview_url=preview_url, note=note,
+            rights_confirmed=rights_confirmed,
+        )
     except Exception:
         logger.exception("Notion synchronization failed for page %s", page_id)
 
@@ -270,7 +282,9 @@ async def create_job(
     background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
     notion_page_id: str = Form(default=""),
+    rights_confirmed: bool = Form(default=False),
 ) -> dict:
+    require_rights_confirmation(rights_confirmed)
     suffix = validate_upload_name(file.filename)
     if notion_page_id.strip():
         try:
@@ -294,7 +308,11 @@ async def create_job(
         )
 
     if notion_page_id:
-        sync_notion_safely(notion_page_id, "في الانتظار", note=f"تم استلام الملف. رقم المهمة: {job_id}")
+        sync_notion_safely(
+            notion_page_id, "في الانتظار",
+            note=f"تم استلام الملف. رقم المهمة: {job_id}",
+            rights_confirmed=True,
+        )
 
     background_tasks.add_task(process_job, job_id, source_path)
     return {
