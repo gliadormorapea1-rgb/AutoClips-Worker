@@ -16,7 +16,7 @@ After deployment, open `https://YOUR-HTTPS-HOST/portal` to use the private uploa
 
 The container runs an authenticated FastAPI service with a SQLite job ledger. Uploads are limited to 200 MB by default; source videos are limited to 15 minutes and the target preview is 60 seconds.
 
-Generate secrets locally; never commit them:
+Copy `.env.example` to `.env`, replace the placeholders locally, and keep `.env` out of Git. Generate independent secrets locally; never commit them:
 
 ```bash
 export AUTOCLIPS_API_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(48))')"
