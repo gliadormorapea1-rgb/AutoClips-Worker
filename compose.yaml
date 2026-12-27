@@ -1,0 +1,24 @@
+services:
+  autoclips:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: localhost/autoclips-worker:local
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      AUTOCLIPS_DATA_DIR: /opt/autoclips/data
+      AUTOCLIPS_PUBLIC_API_BASE_URL: ""
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONUNBUFFERED: "1"
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ./data:/opt/autoclips/data:Z
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=1g
