@@ -362,6 +362,124 @@ def get_job(job_id: str) -> dict:
     return result
 
 
+def publish_job(
+    job_id: str,
+    title: str,
+    description: str,
+    tags: list[str],
+) -> None:
+    """Re-check the exact Notion approval immediately before public upload."""
+    with connect() as connection:
+        row = connection.execute(
+            "SELECT status, clip_name, notion_page_id, youtube_video_id FROM jobs WHERE id=?",
+            (job_id,),
+        ).fetchone()
+
+    if row is None or row["status"] != "publishing" or row["youtube_video_id"]:
+        return
+
+    try:
+        if not row["notion_page_id"]:
+            raise RuntimeError("This job is not linked to a Notion approval page.")
+        approved = get_notion_publish_approval(
+            row["notion_page_id"], job_id, verify_preview_token
+        )
+        if not approved:
+            raise RuntimeError("The exact preview no longer has explicit Notion approval.")
+
+        clip_name = Path(row["clip_name"] or "").name
+        clip_path = (OUTPUT_DIR / clip_name).resolve()
+        if clip_path.parent != OUTPUT_DIR.resolve() or not clip_path.is_file():
+            raise RuntimeError("The approved preview file is no longer available.")
+
+        video_id = publish_video(
+            clip_path,
+            title=title,
+            description=description,
+            tags=tags,
+        )
+        update_job(job_id, "published", youtube_video_id=video_id)
+    except Exception:
+        logger.exception("YouTube publishing failed for job %s", job_id)
+        update_job(
+            job_id,
+            "preview_ready",
+            error="YouTube publishing failed. Review the Notion approval and server log, then approve again before retrying.",
+        )
+
+
+@app.post(
+    "/api/v1/jobs/{job_id}/publish",
+    status_code=202,
+    dependencies=[Depends(require_api_key)],
+)
+def request_publish(
+    job_id: str,
+    background_tasks: BackgroundTasks,
+    title: str = Form(...),
+    description: str = Form(default=""),
+    tags: str = Form(default=""),
+) -> dict:
+    if not youtube_is_configured():
+        raise HTTPException(
+            status_code=503,
+            detail="YouTube OAuth is not configured on this worker.",
+        )
+    if not title.strip() or len(title.strip()) > 100:
+        raise HTTPException(status_code=400, detail="Title must contain 1 to 100 characters.")
+    if len(description) > 5000:
+        raise HTTPException(status_code=400, detail="Description must not exceed 5000 characters.")
+    if len(tags) > 500:
+        raise HTTPException(status_code=400, detail="Tags must not exceed 500 characters.")
+
+    with connect() as connection:
+        row = connection.execute(
+            "SELECT status, notion_page_id, youtube_video_id FROM jobs WHERE id=?",
+            (job_id,),
+        ).fetchone()
+
+    if row is None:
+        raise HTTPException(status_code=404, detail="Job not found.")
+    if row["status"] != "preview_ready" or row["youtube_video_id"]:
+        raise HTTPException(status_code=409, detail="Only an unpublished ready preview can be submitted.")
+    if not row["notion_page_id"]:
+        raise HTTPException(status_code=409, detail="Link this job to its Notion approval page first.")
+
+    try:
+        approved = get_notion_publish_approval(
+            row["notion_page_id"], job_id, verify_preview_token
+        )
+    except RuntimeError:
+        raise HTTPException(
+            status_code=503,
+            detail="Notion approval verification is unavailable. Publishing is blocked.",
+        ) from None
+    if not approved:
+        raise HTTPException(
+            status_code=409,
+            detail="Publishing requires rights confirmation and explicit approval of this exact preview in Notion.",
+        )
+
+    with connect() as connection:
+        cursor = connection.execute(
+            """
+            UPDATE jobs
+            SET status='publishing', error=NULL, updated_at=CURRENT_TIMESTAMP
+            WHERE id=? AND status='preview_ready' AND youtube_video_id IS NULL
+            """,
+            (job_id,),
+        )
+        if cursor.rowcount != 1:
+            raise HTTPException(status_code=409, detail="This job is already being published or has changed.")
+
+    sync_notion_safely(row["notion_page_id"], "موافق للنشر", note="بدأ رفع المعاينة بعد التحقق من الموافقة الصريحة.")
+    clean_tags = [tag.strip() for tag in tags.split(",") if tag.strip()]
+    background_tasks.add_task(
+        publish_job, job_id, title.strip(), description.strip(), clean_tags
+    )
+    return {"job_id": job_id, "status": "publishing"}
+
+
 @app.get("/api/v1/jobs/{job_id}/preview")
 async def get_preview(
     job_id: str,
