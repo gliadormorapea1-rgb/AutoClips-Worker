@@ -7,12 +7,12 @@ YTDLBOT_ROOT="${YTDLBOT_ROOT:-$HOME/ytdlbot}"
 fail() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 command -v podman >/dev/null 2>&1 || fail "Podman is required."
 command -v podman-compose >/dev/null 2>&1 || fail "podman-compose is required."
+command -v curl >/dev/null 2>&1 || fail "curl is required."
 [[ -d "$YTDLBOT_ROOT/src" ]] || fail "Cannot find ytdlbot at $YTDLBOT_ROOT."
 [[ -f "$YTDLBOT_ROOT/docker-compose.yml" ]] || fail "ytdlbot docker-compose.yml is missing."
 [[ -f "$YTDLBOT_ROOT/.env" ]] || fail "ytdlbot .env is missing. Configure Telegram APP_ID, APP_HASH, BOT_TOKEN, OWNER first."
 [[ -f "$AUTOCLIPS_ROOT/.env.example" ]] || fail "AutoClips .env.example is missing."
 
-# Prepare private local secrets and service-to-service configuration.
 python - "$AUTOCLIPS_ROOT" "$YTDLBOT_ROOT" <<'PY'
 import secrets
 import shutil
@@ -78,7 +78,7 @@ write_env(bot_env, {
     "CELERY_BROKER_URL": f"redis://:{redis_password}@redis:6379/0",
     "CACHE_REDIS_URL": f"redis://:{redis_password}@redis:6379/1",
     "TASK_REDIS_URL": f"redis://:{redis_password}@redis:6379/1",
-    "AUTOCLIPS_API_URL": "http://host.containers.internal:8000",
+    "AUTOCLIPS_API_URL": "http://autoclips:8000",
     "AUTOCLIPS_API_KEY": api_key,
     "DEMO_MODE": "false",
     "WORKER_CONCURRENCY": "1",
@@ -99,14 +99,25 @@ if not override.exists():
       - always
       - --maxmemory-policy
       - noeviction
+  worker:
+    networks:
+      - default
+      - autoclips-net
+networks:
+  autoclips-net:
+    external: true
+    name: autoclips-net
 """, encoding="utf-8")
     override.chmod(0o600)
 
 print("Local secrets generated and .env files secured (chmod 600).")
 PY
 
-# Patch only the known ytdlbot checkout; installer creates backups and validates source blocks.
 python "$AUTOCLIPS_ROOT/integrations/ytdlbot/install_autoclips_integration.py" "$YTDLBOT_ROOT"
+
+if ! podman network exists autoclips-net >/dev/null 2>&1; then
+  podman network create autoclips-net >/dev/null
+fi
 
 printf '\nStarting AutoClips Worker with rootless Podman...\n'
 (cd "$AUTOCLIPS_ROOT" && podman-compose up -d --build)
