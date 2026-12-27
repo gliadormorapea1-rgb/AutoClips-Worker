@@ -255,6 +255,11 @@ async def resume_interrupted_jobs() -> None:
         asyncio.create_task(asyncio.to_thread(process_job, job_id, source_path))
 
 
+@app.get("/portal", include_in_schema=False)
+def portal() -> FileResponse:
+    return FileResponse(Path(__file__).with_name("portal.html"), media_type="text/html")
+
+
 @app.get("/health")
 def health() -> dict:
     return {"ok": True, "service": "AutoClips Worker API"}
