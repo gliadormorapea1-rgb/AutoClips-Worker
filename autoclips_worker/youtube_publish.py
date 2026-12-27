@@ -7,6 +7,7 @@ from googleapiclient.http import MediaFileUpload
 from google.auth.transport.requests import Request
 
 UPLOAD_SCOPE = "https://www.googleapis.com/auth/youtube.upload"
+CHANNEL_READ_SCOPE = "https://www.googleapis.com/auth/youtube.readonly"
 
 
 def is_configured() -> bool:
@@ -44,7 +45,7 @@ def publish_video(
         token_uri="https://oauth2.googleapis.com/token",
         client_id=os.environ["YOUTUBE_OAUTH_CLIENT_ID"].strip(),
         client_secret=os.environ["YOUTUBE_OAUTH_CLIENT_SECRET"].strip(),
-        scopes=[UPLOAD_SCOPE],
+        scopes=[UPLOAD_SCOPE, CHANNEL_READ_SCOPE],
     )
     credentials.refresh(Request())
 
