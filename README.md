@@ -42,6 +42,30 @@ The default maximum input duration is 15 minutes. The default speech model is Wh
 
 Output is an MP4 preview under the selected output directory. Review it manually before any further use.
 
+## Container
+
+Build the container:
+
+```bash
+docker build -t autoclips-worker .
+```
+
+Create a preview from an authorized video file mounted read-only:
+
+```bash
+mkdir -p previews
+docker run --rm \
+  -v "$PWD:/input:ro" \
+  -v "$PWD/previews:/output" \
+  autoclips-worker /input/authorized-video.mp4 --output-dir /output
+```
+
+The first run may download the Whisper model into the container runtime. Keep source media and previews private. The image is a processing component, not a hosted service; it does not provide an API, persistent queue, Notion integration, or YouTube publishing.
+
+## Continuous integration
+
+The public repository runs Python compilation and unit tests on pushes, pull requests, and manual workflow dispatch. Standard GitHub-hosted runners for public repositories are free under GitHub's current Actions billing rules.
+
 ## Tests
 
 ```bash
