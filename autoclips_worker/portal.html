@@ -14,7 +14,7 @@ input{width:100%;padding:13px;border:1px solid #46516a;border-radius:10px;backgr
 button{border:0;border-radius:10px;background:#d7e3ff;color:#101827;font:inherit;font-weight:750;padding:13px 20px;cursor:pointer;margin-top:18px}
 button:disabled{opacity:.5;cursor:wait}.status{white-space:pre-wrap;line-height:1.7;color:#d9e2f4}
 video{width:100%;max-height:70vh;background:#05070a;border-radius:12px;margin-top:14px}
-.small{font-size:13px;color:#9ba8bd}.error{color:#ffb4b4}.ok{color:#a9e6c2}
+.small{font-size:13px;color:#9ba8bd}.error{color:#ffb4b4}.ok{color:#a9e6c2}textarea{width:100%;padding:13px;border:1px solid #46516a;border-radius:10px;background:#101624;color:#fff;font:inherit;min-height:110px}#publishPanel[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -36,21 +36,35 @@ video{width:100%;max-height:70vh;background:#05070a;border-radius:12px;margin-to
 <h2>حالة الطلب</h2>
 <div id="status" class="status">لم يتم رفع أي فيديو بعد.</div>
 <video id="preview" controls playsinline hidden></video>
+<div id="publishPanel" hidden>
+<h3>النشر على YouTube</h3>
+<p class="muted">بعد مشاهدة المعاينة، افتح طلب Notion واجعل «قرار النشر» = «موافقة صريحة». زر النشر سيتحقق من موافقتك ومن أن الرابط يخص هذه المعاينة تحديدًا.</p>
+<label class="field" for="title">عنوان الفيديو</label><input id="title" maxlength="100" placeholder="عنوان المقطع على YouTube">
+<label class="field" for="description">الوصف</label><textarea id="description" maxlength="5000" placeholder="وصف الفيديو"></textarea>
+<label class="field" for="tags">الكلمات المفتاحية (افصل بينها بفواصل)</label><input id="tags" maxlength="500" placeholder="دواجن، طب بيطري، ...">
+<button id="publish">انشر بعد التحقق من الموافقة</button>
+</div>
 </section>
 </main>
 <script>
 const $ = id => document.getElementById(id);
 let activeJob = null;
 let activeKey = "";
+let activeNotionPageId = "";
 let previewObjectUrl = null;
 function show(message, kind="") { $("status").textContent = message; $("status").className = "status " + kind; }
-async function poll(jobId) {
+async function poll(jobId, waitForPublish=false) {
   for (;;) {
     const response = await fetch("/api/v1/jobs/" + encodeURIComponent(jobId), {headers:{"X-API-Key":activeKey}});
     if (!response.ok) throw new Error("تعذر قراءة حالة المهمة: HTTP " + response.status);
     const job = await response.json();
     show("رقم المهمة: " + job.id + "\nالحالة: " + job.status + (job.error ? "\nالتفاصيل: " + job.error : ""));
     if (job.status === "failed") return;
+    if (job.status === "published") {
+      show("تم النشر بنجاح على YouTube:\n" + (job.youtube_video_id ? "https://www.youtube.com/watch?v=" + job.youtube_video_id : ""), "ok");
+      $("publishPanel").hidden = true;
+      return;
+    }
     if (job.status === "preview_ready") {
       const video = $("preview");
       if (previewObjectUrl) URL.revokeObjectURL(previewObjectUrl);
@@ -63,7 +77,9 @@ async function poll(jobId) {
         video.src = previewObjectUrl;
       }
       video.hidden = false;
-      show("المعاينة جاهزة. شاهدها وراجعها يدويًا؛ لا يوجد نشر تلقائي.", "ok");
+      show("المعاينة جاهزة. شاهدها وراجعها يدويًا. لن يحدث نشر دون موافقتك الصريحة في Notion ثم ضغط زر النشر.", "ok");
+      $("publishPanel").hidden = !activeNotionPageId || waitForPublish;
+      if (waitForPublish) return;
       return;
     }
     await new Promise(resolve => setTimeout(resolve, 3000));
@@ -82,7 +98,8 @@ $("submit").addEventListener("click", async () => {
     const data = new FormData();
     data.append("file", file);
     data.append("rights_confirmed", "true");
-    if ($("page").value.trim()) data.append("notion_page_id", $("page").value.trim());
+    activeNotionPageId = $("page").value.trim();
+    if (activeNotionPageId) data.append("notion_page_id", activeNotionPageId);
     show("جارٍ رفع الملف...");
     const response = await fetch("/api/v1/jobs", {method:"POST",headers:{"X-API-Key":activeKey},body:data});
     const result = await response.json();
@@ -93,8 +110,35 @@ $("submit").addEventListener("click", async () => {
     show("حدث خطأ: " + error.message, "error");
   } finally {
     $("submit").disabled = false;
-    activeKey = "";
-    $("key").value = "";
+  }
+});
+
+$("publish").addEventListener("click", async () => {
+  if (!activeJob || !activeKey || !activeNotionPageId) {
+    show("ارفع الفيديو مع ربط صفحة طلب Notion أولًا.", "error");
+    return;
+  }
+  if (!$("title").value.trim()) {
+    show("اكتب عنوان الفيديو قبل النشر.", "error");
+    return;
+  }
+  $("publish").disabled = true;
+  try {
+    const data = new FormData();
+    data.append("title", $("title").value.trim());
+    data.append("description", $("description").value);
+    data.append("tags", $("tags").value);
+    const response = await fetch("/api/v1/jobs/" + encodeURIComponent(activeJob) + "/publish", {
+      method:"POST", headers:{"X-API-Key":activeKey}, body:data
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.detail || ("HTTP " + response.status));
+    show("تم قبول طلب النشر بعد التحقق من موافقة Notion. جارٍ رفع الفيديو...", "ok");
+    await poll(activeJob, true);
+  } catch (error) {
+    show("لم يتم النشر: " + error.message, "error");
+  } finally {
+    $("publish").disabled = false;
   }
 });
 </script>
