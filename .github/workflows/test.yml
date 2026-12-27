@@ -27,7 +27,7 @@ jobs:
           python -m pip install --disable-pip-version-check -r requirements.txt
 
       - name: Compile source
-        run: python -m compileall -q autoclips_worker tests
+        run: python -m compileall -q autoclips_worker tests integrations
 
       - name: Run unit tests
         run: python -m unittest discover -s tests -v
