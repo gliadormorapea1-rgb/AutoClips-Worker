@@ -65,6 +65,11 @@ class WorkerApiTests(unittest.TestCase):
             api.update_job(job_id, "processing")
         sync.assert_called_once_with("12345678123412341234123456789abc", "قيد المعالجة", preview_url=None, note=None, reset_publish_decision=False, youtube_url=None)
 
+    def test_youtube_oauth_callback_rejects_unknown_state(self):
+        response = api.youtube_oauth_callback(code="one-time-code", state="unknown-state")
+        self.assertEqual(response.status_code, 303)
+        self.assertIn("youtube=invalid_state", response.headers["location"])
+
     def test_preview_token_is_valid_and_expires(self):
         job_id = "a" * 32
         with patch.object(api, "PREVIEW_SIGNING_KEY", "s" * 48):
