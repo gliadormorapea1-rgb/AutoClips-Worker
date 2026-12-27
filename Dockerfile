@@ -16,4 +16,5 @@ RUN python -m pip install --no-cache-dir --upgrade pip \
 
 COPY autoclips_worker ./autoclips_worker
 
-ENTRYPOINT ["python", "-m", "autoclips_worker.cli"]
+EXPOSE 8000
+CMD ["uvicorn", "autoclips_worker.api:app", "--host", "0.0.0.0", "--port", "8000"]
