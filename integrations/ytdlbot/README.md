@@ -19,59 +19,31 @@ download-to-Telegram commands remain unchanged.
 - The AutoClips API's existing source-duration and upload-size safeguards remain
   active. There is no hard-coded daily task counter added by this bridge.
 
-## Install into an existing checkout
+## One-command local startup
 
-Copy this integration folder into the ytdlbot checkout, or download these two
-files from this repository into a local folder. Then run:
+After this repository is pulled into `~/AutoClips-Worker`, and the Telegram
+credentials are already configured in `~/ytdlbot/.env`, run:
+
+```bash
+bash scripts/start-local.sh
+```
+
+The script creates private local API/signing/Redis secrets when needed, sets
+file permissions to 600, applies the source-checked ytdlbot patch with backups,
+creates the shared Podman network, builds AutoClips, and starts only Redis, the
+Telegram bot, and its worker (not Flower). It does not print secret values.
+
+If ytdlbot is stored elsewhere, set `YTDLBOT_ROOT=/path/to/ytdlbot` before
+running the script.
+
+## Manual install alternative
+
+The installer checks the expected source layout, creates one backup per changed
+file (`*.autoclips-backup`), and refuses unexpected source versions:
 
 ```bash
 python integrations/ytdlbot/install_autoclips_integration.py ~/ytdlbot
 ```
-
-The installer checks the expected source layout, creates one backup per changed
-file (`*.autoclips-backup`), and refuses unexpected source versions. Do not run it
-against a different ytdlbot fork without reviewing the source changes.
-
-## Configure
-
-Add these values to the ytdlbot `.env` file (never commit it):
-
-```dotenv
-AUTOCLIPS_API_URL=http://host.containers.internal:8000
-AUTOCLIPS_API_KEY=REPLACE_WITH_A_RANDOM_SECRET_AT_LEAST_32_CHARACTERS
-```
-
-Generate the key locally, for example:
-
-```bash
-python -c 'import secrets; print(secrets.token_urlsafe(48))'
-```
-
-The AutoClips service must be running on the host and listening on
-`127.0.0.1:8000`. The ytdlbot worker container can reach that host endpoint through
-Podman's `host.containers.internal` name. Keep the key private and do not paste it
-into chat, GitHub, or Notion.
-
-## Start with Podman
-
-In the AutoClips-Worker checkout, create a local `.env` from `.env.example`,
-set independent API and preview-signing secrets, and keep the public base URL
-blank for local-only use. Then:
-
-```bash
-podman-compose up -d --build
-podman-compose ps
-```
-
-In the ytdlbot checkout, start only the required services (not Flower):
-
-```bash
-podman-compose up -d --build redis ytdl worker
-```
-
-Run both projects on the same host. AutoClips is exposed only on localhost; it is
-not a public internet endpoint. A laptop-based setup works only while the laptop
-and services are running.
 
 ## Test
 
@@ -85,6 +57,10 @@ downloading and reuse. In a private chat, send:
 The bot should report an AutoClips job ID. Open
 `http://127.0.0.1:8000/portal` to inspect the job and review the preview.
 
+AutoClips is reachable from ytdlbot over the private shared Podman network at
+`http://autoclips:8000`; the portal is published only on host localhost. A
+laptop-based setup works only while the laptop and services are running.
+
 This repository does not include credentials or claim that a live Telegram,
-download, or end-to-end test has already succeeded. The installer must be run
-on the machine that contains the local ytdlbot checkout.
+download, processing, or end-to-end test has already succeeded. The local startup
+script must run on the machine that contains the ytdlbot checkout.
