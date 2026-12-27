@@ -22,3 +22,10 @@ services:
       - ALL
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=1g
+    networks:
+      - autoclips-net
+
+networks:
+  autoclips-net:
+    external: true
+    name: autoclips-net
