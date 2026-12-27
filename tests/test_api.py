@@ -60,6 +60,52 @@ class WorkerApiTests(unittest.TestCase):
         self.assertNotIn("/private/path/secret", row["error"])
         self.assertFalse(source.exists())
 
+    def test_recovery_requeues_queued_and_interrupted_processing_jobs(self):
+        cases = (
+            ("queued-test", "queued"),
+            ("processing-test", "processing"),
+        )
+        for job_id, status in cases:
+            source = api.SOURCE_DIR / f"{job_id}.mp4"
+            source.write_bytes(b"recoverable")
+            with api.connect() as connection:
+                connection.execute(
+                    "INSERT OR REPLACE INTO jobs(id, status, source_name) VALUES (?, ?, ?)",
+                    (job_id, status, source.name),
+                )
+
+        recovered = api.recover_interrupted_jobs()
+        recovered_ids = {job_id for job_id, _ in recovered}
+        self.assertTrue({"queued-test", "processing-test"}.issubset(recovered_ids))
+
+        with api.connect() as connection:
+            statuses = {
+                row["id"]: row["status"]
+                for row in connection.execute(
+                    "SELECT id, status FROM jobs WHERE id IN (?, ?)",
+                    ("queued-test", "processing-test"),
+                )
+            }
+        self.assertEqual(statuses["queued-test"], "queued")
+        self.assertEqual(statuses["processing-test"], "queued")
+
+    def test_recovery_marks_missing_source_as_failed(self):
+        job_id = "missing-source-test"
+        with api.connect() as connection:
+            connection.execute(
+                "INSERT OR REPLACE INTO jobs(id, status, source_name) VALUES (?, ?, ?)",
+                (job_id, "processing", f"{job_id}.mp4"),
+            )
+
+        recovered = api.recover_interrupted_jobs()
+        self.assertNotIn(job_id, {item[0] for item in recovered})
+        with api.connect() as connection:
+            row = connection.execute(
+                "SELECT status, error FROM jobs WHERE id=?", (job_id,)
+            ).fetchone()
+        self.assertEqual(row["status"], "failed")
+        self.assertIn("Source file is missing", row["error"])
+
 
 if __name__ == "__main__":
     unittest.main()
