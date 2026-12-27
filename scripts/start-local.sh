@@ -66,6 +66,9 @@ write_env(auto_env, {
     "AUTOCLIPS_PREVIEW_SIGNING_KEY": signing,
     "AUTOCLIPS_PUBLIC_API_BASE_URL": "",
     "AUTOCLIPS_DATA_DIR": "/opt/autoclips/data",
+    "AUTOCLIPS_MAX_UPLOAD_MB": "2000",
+    "AUTOCLIPS_MAX_SOURCE_SECONDS": "7200",
+    "AUTOCLIPS_TARGET_SECONDS": "60",
 })
 
 bot_env = bot / ".env"
