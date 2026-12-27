@@ -19,6 +19,7 @@ from .notion_sync import (
     update_notion_page,
 )
 from .processor import create_vertical_clip
+from .downloader_adapter import DownloadSourceError, download_video, validate_source_url
 from .youtube_publish import is_configured as youtube_is_configured
 from .youtube_publish import publish_video
 from .oauth_security import (
@@ -40,6 +41,7 @@ PREVIEW_SIGNING_KEY = os.getenv("AUTOCLIPS_PREVIEW_SIGNING_KEY", "").strip()
 PUBLIC_API_BASE_URL = os.getenv("AUTOCLIPS_PUBLIC_API_BASE_URL", "").strip().rstrip("/")
 PREVIEW_TOKEN_TTL_SECONDS = int(os.getenv("AUTOCLIPS_PREVIEW_TOKEN_TTL_SECONDS", "604800"))
 MAX_UPLOAD_MB = int(os.getenv("AUTOCLIPS_MAX_UPLOAD_MB", "200"))
+MAX_DOWNLOAD_MB = int(os.getenv("AUTOCLIPS_MAX_DOWNLOAD_MB", "1500"))
 MAX_SOURCE_SECONDS = float(os.getenv("AUTOCLIPS_MAX_SOURCE_SECONDS", "900"))
 TARGET_SECONDS = float(os.getenv("AUTOCLIPS_TARGET_SECONDS", "60"))
 ALLOWED_SUFFIXES = {".mp4", ".mov", ".mkv", ".webm", ".m4v"}
@@ -230,6 +232,7 @@ def update_job(
     if row and row["notion_page_id"]:
         notion_status = {
             "queued": "في الانتظار",
+            "downloading": "جارٍ تنزيل المصدر", 
             "processing": "قيد المعالجة",
             "preview_ready": "المعاينة جاهزة",
             "publishing": "موافق للنشر",
@@ -272,6 +275,25 @@ def process_job(job_id: str, source_path: Path) -> None:
         )
     finally:
         source_path.unlink(missing_ok=True)
+
+
+def process_url_job(job_id: str, url: str) -> None:
+    """Download with the unmodified upstream engine, then use the normal clip pipeline."""
+    update_job(job_id, "downloading")
+    source_path = None
+    try:
+        source_path = download_video(url, SOURCE_DIR, job_id, max_mb=MAX_DOWNLOAD_MB)
+        with connect() as connection:
+            connection.execute(
+                "UPDATE jobs SET source_name=?, updated_at=CURRENT_TIMESTAMP WHERE id=?",
+                (source_path.name, job_id),
+            )
+        process_job(job_id, source_path)
+    except Exception as exc:
+        logger.exception("URL download failed for job %s", job_id)
+        if source_path:
+            source_path.unlink(missing_ok=True)
+        update_job(job_id, "failed", error=str(exc)[:350] or "Source download failed.")
 
 
 def recover_interrupted_jobs() -> list[tuple[str, Path]]:
@@ -482,6 +504,47 @@ async def create_job(
         "status": "queued",
         "size_bytes": size,
         "status_url": f"/api/v1/jobs/{job_id}",
+    }
+
+
+@app.post("/api/v1/jobs/from-url", status_code=202, dependencies=[Depends(require_api_key)])
+def create_job_from_url(
+    background_tasks: BackgroundTasks,
+    url: str = Form(...),
+    notion_page_id: str = Form(default=""),
+    rights_confirmed: bool = Form(default=False),
+) -> dict:
+    require_rights_confirmation(rights_confirmed)
+    try:
+        source_url = validate_source_url(url)
+    except DownloadSourceError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from None
+    if notion_page_id.strip():
+        try:
+            notion_page_id = normalize_page_id(notion_page_id)
+        except ValueError:
+            raise HTTPException(status_code=400, detail="Invalid Notion page ID.") from None
+    else:
+        notion_page_id = ""
+
+    job_id = uuid.uuid4().hex
+    with connect() as connection:
+        connection.execute(
+            "INSERT INTO jobs(id, status, source_name, notion_page_id) VALUES (?, ?, ?, ?)",
+            (job_id, "queued", "download-pending", notion_page_id or None),
+        )
+    if notion_page_id:
+        sync_notion_safely(
+            notion_page_id, "في الانتظار",
+            note=f"تم استلام رابط المصدر. رقم المهمة: {job_id}",
+            rights_confirmed=True,
+        )
+    background_tasks.add_task(process_url_job, job_id, source_url)
+    return {
+        "job_id": job_id,
+        "status": "queued",
+        "status_url": f"/api/v1/jobs/{job_id}",
+        "source": "url",
     }
 
 
