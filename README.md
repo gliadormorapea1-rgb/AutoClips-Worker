@@ -69,7 +69,7 @@ Configure these secrets on the worker host, never in Git:
 - `YOUTUBE_OAUTH_REFRESH_TOKEN`
 - `YOUTUBE_CHANNEL_ID`
 
-The refresh token must be authorized for both `https://www.googleapis.com/auth/youtube.upload` and `https://www.googleapis.com/auth/youtube.readonly`. The worker checks `channels.list(mine=true)` and refuses to upload if the authenticated account does not own the configured destination channel. Google OAuth credentials and tokens must remain private; the user authorizes through Google's OAuth consent screen, not by sharing a Google password.
+The refresh token must be authorized for both `https://www.googleapis.com/auth/youtube.upload` and `https://www.googleapis.com/auth/youtube.readonly`. The worker checks `channels.list(mine=true)` and refuses to upload if the authenticated account does not own the configured destination channel. Google OAuth credentials and tokens must remain private; the user authorizes through Google's OAuth consent screen, not by sharing a Google password. Important: Google states that refresh tokens issued while an external OAuth app is in Testing expire after 7 days for these non-basic scopes. For unattended use, the OAuth app must be moved to an appropriate production state; an unverified external app may show warnings and is subject to user limits, while verification requirements depend on the requested scopes. If the token expires or is revoked, uploads fail closed until the user reauthorizes. [Google token-expiration rules](https://developers.google.com/identity/protocols/oauth2).
 
 Publishing requires all of the following:
 1. The job is linked to a Notion request page.
