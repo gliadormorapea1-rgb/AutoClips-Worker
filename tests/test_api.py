@@ -37,6 +37,9 @@ class WorkerApiTests(unittest.TestCase):
             asyncio.run(api.require_api_key("anything"))
         self.assertEqual(error.exception.status_code, 401)
 
+    def test_upload_portal_asset_is_packaged(self):
+        self.assertTrue((api.Path(__file__).resolve().parents[1] / "autoclips_worker" / "portal.html").is_file())
+
     def test_notion_page_id_normalization_and_validation(self):
         self.assertEqual(
             normalize_page_id("12345678-1234-1234-1234-123456789abc"),
@@ -44,6 +47,17 @@ class WorkerApiTests(unittest.TestCase):
         )
         with self.assertRaises(ValueError):
             normalize_page_id("not-a-page-id")
+
+    def test_job_status_updates_are_forwarded_to_linked_notion_page(self):
+        job_id = "notion-sync-test"
+        with api.connect() as connection:
+            connection.execute(
+                "INSERT OR REPLACE INTO jobs(id, status, source_name, notion_page_id) VALUES (?, ?, ?, ?)",
+                (job_id, "queued", "source.mp4", "12345678123412341234123456789abc"),
+            )
+        with patch.object(api, "sync_notion_safely") as sync:
+            api.update_job(job_id, "processing")
+        sync.assert_called_once_with("12345678123412341234123456789abc", "قيد المعالجة", preview_url=None, note=None)
 
     def test_preview_token_is_valid_and_expires(self):
         job_id = "a" * 32
