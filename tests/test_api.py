@@ -63,7 +63,7 @@ class WorkerApiTests(unittest.TestCase):
             )
         with patch.object(api, "sync_notion_safely") as sync:
             api.update_job(job_id, "processing")
-        sync.assert_called_once_with("12345678123412341234123456789abc", "قيد المعالجة", preview_url=None, note=None)
+        sync.assert_called_once_with("12345678123412341234123456789abc", "قيد المعالجة", preview_url=None, note=None, reset_publish_decision=False, youtube_url=None)
 
     def test_preview_token_is_valid_and_expires(self):
         job_id = "a" * 32
