@@ -148,4 +148,4 @@ The public repository runs Python compilation and unit tests on pushes, pull req
 python -m unittest discover -s tests -v
 ```
 
-Tests cover highlight-window selection, subtitle generation, API key enforcement, explicit rights confirmation, safe error handling, source cleanup, interrupted-job recovery (including safe handling of interrupted YouTube uploads), Notion page ID validation, signed preview tokens, and the explicit Notion approval gate for the exact preview. They do not download, process, or publish any real video.
+Tests cover highlight-window selection, subtitle generation, API key enforcement, explicit rights confirmation, safe error handling, source cleanup, interrupted-job recovery (including safe handling of interrupted YouTube uploads), Notion page ID validation, signed preview tokens, the exact-preview approval gate, OAuth state rejection, offline-consent URL generation, and encrypted refresh-token storage. They do not connect to a real Google account, download, process, or publish any real video.
