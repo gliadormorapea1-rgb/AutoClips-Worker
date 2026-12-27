@@ -408,8 +408,8 @@ def youtube_oauth_callback(
         flow.fetch_token(code=code)
         credentials = flow.credentials
         granted_scopes = set(credentials.granted_scopes or [])
-        if granted_scopes and not set(YOUTUBE_SCOPES).issubset(granted_scopes):
-            raise RuntimeError("The required YouTube permissions were not granted.")
+        if not set(YOUTUBE_SCOPES).issubset(granted_scopes):
+            raise RuntimeError("Google did not confirm all required YouTube permissions.")
         if not credentials.refresh_token:
             raise RuntimeError("Google did not return an offline refresh token. Reconnect and approve offline access.")
         if not expected_channel:
