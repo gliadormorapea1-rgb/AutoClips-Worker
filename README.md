@@ -4,7 +4,7 @@ A small worker that turns an **already-authorized video file** into an Arabic-ca
 
 ## Safety boundary
 
-- The worker accepts an uploaded file or a local file path. It never downloads a YouTube page or fetches arbitrary remote URLs.
+- The worker accepts an uploaded file or a URL from an explicitly allowlisted public source host. URL downloads call the unmodified, pinned upstream ytdlbot `DownloadEngine` directly; its Telegram bot is not started. YouTube watch pages, youtu.be, and googlevideo hosts are rejected. The allowlist is configured with `AUTOCLIPS_ALLOWED_SOURCE_HOSTS`.
 - Do not put source links, credentials, OAuth tokens, channel identifiers, private media, or personal data in this public repository or its issues.
 - The worker can publish a finished preview through the official YouTube Data API, but only after checking the linked Notion page for rights confirmation, explicit approval, and a valid signed URL for that exact job preview.
 - Publishing is never automatic: a user must press the publish control in the portal after reviewing the preview and setting `قرار النشر` to `موافقة صريحة` in Notion.
@@ -12,9 +12,9 @@ A small worker that turns an **already-authorized video file** into an Arabic-ca
 
 ## API service
 
-After deployment, open `https://YOUR-HTTPS-HOST/portal` to use the private upload-and-preview page. Enter the API key for that session, select an authorized video file, and optionally enter the Notion request page UUID. The key is held only in page memory and is not saved to browser storage. The portal requires the uploader to confirm that they own the video or have explicit reuse permission. It shows the YouTube publishing form only for a job linked to Notion; the publish API independently verifies the exact preview approval before upload.
+After deployment, open `https://YOUR-HTTPS-HOST/portal` to use the private upload-and-preview page. Enter the API key for that session, then either paste an authorized source URL or select a video file. Optionally enter the Notion request page UUID. The key is held only in page memory and is not saved to browser storage. The portal requires the uploader to confirm that they own the video or have explicit reuse permission. It shows the YouTube publishing form only for a job linked to Notion; the publish API independently verifies the exact preview approval before upload.
 
-The container runs an authenticated FastAPI service with a SQLite job ledger. Uploads are limited to 200 MB by default; source videos are limited to 15 minutes and the target preview is 60 seconds.
+The container runs an authenticated FastAPI service with a SQLite job ledger. Uploads are limited to 200 MB by default; URL downloads are limited to 1500 MB by default and only accept allowlisted HTTPS hosts; source videos are limited to 15 minutes and the target preview is 60 seconds.
 
 Copy `.env.example` to `.env`, replace the placeholders locally, and keep `.env` out of Git. Generate independent secrets locally; never commit them:
 
@@ -23,14 +23,30 @@ export AUTOCLIPS_API_KEY="$(python -c 'import secrets; print(secrets.token_urlsa
 export AUTOCLIPS_PREVIEW_SIGNING_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(48))')"
 export AUTOCLIPS_PUBLIC_API_BASE_URL="https://YOUR-HTTPS-HOST"
 mkdir -p data
-docker build -t autoclips-worker .
-docker run --rm -p 8000:8000 \
+podman build -t autoclips-worker .
+podman run --rm -p 127.0.0.1:8000:8000 \
   -e AUTOCLIPS_API_KEY="$AUTOCLIPS_API_KEY" \
   -e AUTOCLIPS_PREVIEW_SIGNING_KEY="$AUTOCLIPS_PREVIEW_SIGNING_KEY" \
   -e AUTOCLIPS_PUBLIC_API_BASE_URL="$AUTOCLIPS_PUBLIC_API_BASE_URL" \
   -e AUTOCLIPS_DATA_DIR=/opt/autoclips/data \
   -v "$PWD/data:/opt/autoclips/data" \
   autoclips-worker
+```
+
+### URL ingestion through the unchanged ytdlbot engine
+
+The portal includes a **رابط الفيديو** field. The backend calls the upstream project's Telegram-independent `DownloadEngine` from its original `src/download.py`; no files in the upstream ytdlbot repository are patched. The container build checks out the pinned upstream commit `a0867ad8a14163d581da9396cf6ab7d0a5e2d70d` into `/opt/ytdlbot` and installs only the runtime dependencies needed to import that engine. AutoClips then moves the downloaded file into its normal source queue and runs the existing Arabic-captioned vertical-clip pipeline.
+
+Set `AUTOCLIPS_ALLOWED_SOURCE_HOSTS` to comma-separated source domains you are authorized to use (for example, `media.example.org,cdn.example.net`). The host and its resolved addresses are checked before the upstream engine is called. Keep this list limited to providers that permit downloading. YouTube watch pages and googlevideo delivery hosts are deliberately not accepted by this URL endpoint; use an authorized source file upload for those cases. The upstream ytdlbot repository remains unchanged.
+
+URL submission endpoint: `POST /api/v1/jobs/from-url` with multipart fields `url`, `rights_confirmed=true`, and optional `notion_page_id`, plus the normal `X-API-Key` header. Jobs show `downloading` before entering the existing processing stage.
+
+For Podman, the same image can be run without Docker:
+
+```bash
+podman build -t autoclips-worker .
+podman run --rm -p 127.0.0.1:8000:8000 --env-file .env \
+  -v "$PWD/data:/opt/autoclips/data:Z" autoclips-worker
 ```
 
 ### Optional Notion status synchronization
