@@ -13,8 +13,14 @@ from urllib.parse import urlencode
 from fastapi import BackgroundTasks, Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 
-from .notion_sync import normalize_page_id, update_notion_page
+from .notion_sync import (
+    get_notion_publish_approval,
+    normalize_page_id,
+    update_notion_page,
+)
 from .processor import create_vertical_clip
+from .youtube_publish import is_configured as youtube_is_configured
+from .youtube_publish import publish_video
 
 logger = logging.getLogger("autoclips.worker")
 
@@ -63,10 +69,12 @@ def init_db() -> None:
         }
         if "notion_page_id" not in columns:
             connection.execute("ALTER TABLE jobs ADD COLUMN notion_page_id TEXT")
+        if "youtube_video_id" not in columns:
+            connection.execute("ALTER TABLE jobs ADD COLUMN youtube_video_id TEXT")
 
 
 init_db()
-app = FastAPI(title="AutoClips Worker API", version="1.2.0")
+app = FastAPI(title="AutoClips Worker API", version="1.3.0")
 
 
 async def require_api_key(x_api_key: str = Header(default="")) -> None:
@@ -156,6 +164,8 @@ def sync_notion_safely(
     preview_url: str | None = None,
     note: str | None = None,
     rights_confirmed: bool = False,
+    reset_publish_decision: bool = False,
+    youtube_url: str | None = None,
 ) -> None:
     if not page_id:
         return
@@ -163,6 +173,8 @@ def sync_notion_safely(
         update_notion_page(
             page_id, status, preview_url=preview_url, note=note,
             rights_confirmed=rights_confirmed,
+            reset_publish_decision=reset_publish_decision,
+            youtube_url=youtube_url,
         )
     except Exception:
         logger.exception("Notion synchronization failed for page %s", page_id)
@@ -173,15 +185,18 @@ def update_job(
     status: str,
     clip_name: str | None = None,
     error: str | None = None,
+    youtube_video_id: str | None = None,
 ) -> None:
     with connect() as connection:
         connection.execute(
             """
             UPDATE jobs
-            SET status=?, clip_name=COALESCE(?, clip_name), error=?, updated_at=CURRENT_TIMESTAMP
+            SET status=?, clip_name=COALESCE(?, clip_name),
+                youtube_video_id=COALESCE(?, youtube_video_id),
+                error=?, updated_at=CURRENT_TIMESTAMP
             WHERE id=?
             """,
-            (status, clip_name, error, job_id),
+            (status, clip_name, youtube_video_id, error, job_id),
         )
         row = connection.execute(
             "SELECT notion_page_id FROM jobs WHERE id=?", (job_id,)
@@ -192,6 +207,8 @@ def update_job(
             "queued": "في الانتظار",
             "processing": "قيد المعالجة",
             "preview_ready": "المعاينة جاهزة",
+            "publishing": "موافق للنشر",
+            "published": "تم النشر",
             "failed": "فشل",
         }.get(status)
         if notion_status:
@@ -199,8 +216,15 @@ def update_job(
             note = error
             if status == "preview_ready" and not preview_url:
                 note = "اكتملت المعاينة، لكن رابط المشاهدة الآمن غير مفعّل. اضبط AUTOCLIPS_PUBLIC_API_BASE_URL وAUTOCLIPS_PREVIEW_SIGNING_KEY."
+            youtube_url = (
+                f"https://www.youtube.com/watch?v={youtube_video_id}"
+                if status == "published" and youtube_video_id else None
+            )
             sync_notion_safely(
-                row["notion_page_id"], notion_status, preview_url=preview_url, note=note
+                row["notion_page_id"], notion_status,
+                preview_url=preview_url, note=note,
+                reset_publish_decision=(status == "preview_ready"),
+                youtube_url=youtube_url,
             )
 
 
