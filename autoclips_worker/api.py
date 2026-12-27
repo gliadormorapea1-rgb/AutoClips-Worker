@@ -253,6 +253,26 @@ def recover_interrupted_jobs() -> list[tuple[str, Path]]:
     """Requeue unfinished jobs after restart when their source files still exist."""
     recovered: list[tuple[str, Path]] = []
     with connect() as connection:
+        interrupted_publishing = connection.execute(
+            "SELECT id, notion_page_id FROM jobs WHERE status='publishing'"
+        ).fetchall()
+        for row in interrupted_publishing:
+            connection.execute(
+                """
+                UPDATE jobs
+                SET status='failed',
+                    error='Publishing was interrupted. Check the destination YouTube channel before attempting another upload.',
+                    updated_at=CURRENT_TIMESTAMP
+                WHERE id=?
+                """,
+                (row["id"],),
+            )
+            if row["notion_page_id"]:
+                sync_notion_safely(
+                    row["notion_page_id"], "فشل",
+                    note="توقف رفع YouTube أثناء إعادة تشغيل الخادم. افحص القناة المستهدفة قبل إعادة المحاولة لتجنب نشر نسخة مكررة.",
+                )
+
         rows = connection.execute(
             "SELECT id, source_name FROM jobs WHERE status IN ('queued', 'processing')"
         ).fetchall()
