@@ -1,14 +1,19 @@
 import asyncio
+import hashlib
+import hmac
 import logging
 import os
 import secrets
 import sqlite3
+import time
 import uuid
 from pathlib import Path
+from urllib.parse import urlencode
 
-from fastapi import BackgroundTasks, Depends, FastAPI, File, Header, HTTPException, UploadFile
+from fastapi import BackgroundTasks, Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 
+from .notion_sync import normalize_page_id, update_notion_page
 from .processor import create_vertical_clip
 
 logger = logging.getLogger("autoclips.worker")
@@ -18,6 +23,9 @@ SOURCE_DIR = BASE_DIR / "sources"
 OUTPUT_DIR = BASE_DIR / "previews"
 DB_PATH = BASE_DIR / "jobs.sqlite3"
 API_KEY = os.getenv("AUTOCLIPS_API_KEY", "").strip()
+PREVIEW_SIGNING_KEY = os.getenv("AUTOCLIPS_PREVIEW_SIGNING_KEY", "").strip()
+PUBLIC_API_BASE_URL = os.getenv("AUTOCLIPS_PUBLIC_API_BASE_URL", "").strip().rstrip("/")
+PREVIEW_TOKEN_TTL_SECONDS = int(os.getenv("AUTOCLIPS_PREVIEW_TOKEN_TTL_SECONDS", "604800"))
 MAX_UPLOAD_MB = int(os.getenv("AUTOCLIPS_MAX_UPLOAD_MB", "200"))
 MAX_SOURCE_SECONDS = float(os.getenv("AUTOCLIPS_MAX_SOURCE_SECONDS", "900"))
 TARGET_SECONDS = float(os.getenv("AUTOCLIPS_TARGET_SECONDS", "60"))
@@ -50,10 +58,15 @@ def init_db() -> None:
             )
             """
         )
+        columns = {
+            row["name"] for row in connection.execute("PRAGMA table_info(jobs)")
+        }
+        if "notion_page_id" not in columns:
+            connection.execute("ALTER TABLE jobs ADD COLUMN notion_page_id TEXT")
 
 
 init_db()
-app = FastAPI(title="AutoClips Worker API", version="1.1.0")
+app = FastAPI(title="AutoClips Worker API", version="1.2.0")
 
 
 async def require_api_key(x_api_key: str = Header(default="")) -> None:
@@ -69,6 +82,38 @@ def validate_upload_name(filename: str | None) -> str:
             detail="Upload a supported video file: mp4, mov, mkv, webm, or m4v.",
         )
     return suffix
+
+
+def create_preview_token(job_id: str, expires_at: int) -> str:
+    if len(PREVIEW_SIGNING_KEY) < 32:
+        raise RuntimeError("Preview signing is not configured.")
+    payload = f"{job_id}.{expires_at}"
+    signature = hmac.new(
+        PREVIEW_SIGNING_KEY.encode("utf-8"), payload.encode("utf-8"), hashlib.sha256
+    ).hexdigest()
+    return f"{expires_at}.{signature}"
+
+
+def verify_preview_token(job_id: str, token: str | None) -> bool:
+    if len(PREVIEW_SIGNING_KEY) < 32 or not token:
+        return False
+    try:
+        expiry_text, supplied_signature = token.split(".", 1)
+        expires_at = int(expiry_text)
+    except (ValueError, TypeError):
+        return False
+    if expires_at < int(time.time()) or expires_at > int(time.time()) + PREVIEW_TOKEN_TTL_SECONDS + 60:
+        return False
+    expected = create_preview_token(job_id, expires_at).split(".", 1)[1]
+    return secrets.compare_digest(supplied_signature, expected)
+
+
+def make_preview_url(job_id: str) -> str | None:
+    if not PUBLIC_API_BASE_URL or len(PREVIEW_SIGNING_KEY) < 32:
+        return None
+    expires_at = int(time.time()) + PREVIEW_TOKEN_TTL_SECONDS
+    token = create_preview_token(job_id, expires_at)
+    return f"{PUBLIC_API_BASE_URL}/api/v1/jobs/{job_id}/preview?{urlencode({'token': token})}"
 
 
 async def save_upload(upload: UploadFile, destination: Path) -> int:
@@ -96,16 +141,55 @@ async def save_upload(upload: UploadFile, destination: Path) -> int:
     return total
 
 
-def update_job(job_id: str, status: str, clip_name: str | None = None, error: str | None = None) -> None:
+def sync_notion_safely(
+    page_id: str | None,
+    status: str,
+    *,
+    preview_url: str | None = None,
+    note: str | None = None,
+) -> None:
+    if not page_id:
+        return
+    try:
+        update_notion_page(page_id, status, preview_url=preview_url, note=note)
+    except Exception:
+        logger.exception("Notion synchronization failed for page %s", page_id)
+
+
+def update_job(
+    job_id: str,
+    status: str,
+    clip_name: str | None = None,
+    error: str | None = None,
+) -> None:
     with connect() as connection:
         connection.execute(
             """
             UPDATE jobs
-            SET status=?, clip_name=?, error=?, updated_at=CURRENT_TIMESTAMP
+            SET status=?, clip_name=COALESCE(?, clip_name), error=?, updated_at=CURRENT_TIMESTAMP
             WHERE id=?
             """,
             (status, clip_name, error, job_id),
         )
+        row = connection.execute(
+            "SELECT notion_page_id FROM jobs WHERE id=?", (job_id,)
+        ).fetchone()
+
+    if row and row["notion_page_id"]:
+        notion_status = {
+            "queued": "في الانتظار",
+            "processing": "قيد المعالجة",
+            "preview_ready": "المعاينة جاهزة",
+            "failed": "فشل",
+        }.get(status)
+        if notion_status:
+            preview_url = make_preview_url(job_id) if status == "preview_ready" else None
+            note = error
+            if status == "preview_ready" and not preview_url:
+                note = "اكتملت المعاينة، لكن رابط المشاهدة الآمن غير مفعّل. اضبط AUTOCLIPS_PUBLIC_API_BASE_URL وAUTOCLIPS_PREVIEW_SIGNING_KEY."
+            sync_notion_safely(
+                row["notion_page_id"], notion_status, preview_url=preview_url, note=note
+            )
 
 
 def process_job(job_id: str, source_path: Path) -> None:
@@ -180,17 +264,32 @@ def health() -> dict:
 async def create_job(
     background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
+    notion_page_id: str = Form(default=""),
 ) -> dict:
     suffix = validate_upload_name(file.filename)
+    if notion_page_id.strip():
+        try:
+            notion_page_id = normalize_page_id(notion_page_id)
+        except ValueError:
+            raise HTTPException(status_code=400, detail="Invalid Notion page ID.") from None
+    else:
+        notion_page_id = ""
+
     job_id = uuid.uuid4().hex
     source_path = SOURCE_DIR / f"{job_id}{suffix}"
     size = await save_upload(file, source_path)
 
     with connect() as connection:
         connection.execute(
-            "INSERT INTO jobs(id, status, source_name) VALUES (?, ?, ?)",
-            (job_id, "queued", source_path.name),
+            """
+            INSERT INTO jobs(id, status, source_name, notion_page_id)
+            VALUES (?, ?, ?, ?)
+            """,
+            (job_id, "queued", source_path.name, notion_page_id or None),
         )
+
+    if notion_page_id:
+        sync_notion_safely(notion_page_id, "في الانتظار", note=f"تم استلام الملف. رقم المهمة: {job_id}")
 
     background_tasks.add_task(process_job, job_id, source_path)
     return {
@@ -210,13 +309,20 @@ def get_job(job_id: str) -> dict:
     if row is None:
         raise HTTPException(status_code=404, detail="Job not found.")
     result = dict(row)
+    result.pop("notion_page_id", None)
     if result["status"] == "preview_ready":
-        result["preview_url"] = f"/api/v1/jobs/{job_id}/preview"
+        result["preview_url"] = make_preview_url(job_id) or f"/api/v1/jobs/{job_id}/preview"
     return result
 
 
-@app.get("/api/v1/jobs/{job_id}/preview", dependencies=[Depends(require_api_key)])
-def get_preview(job_id: str) -> FileResponse:
+@app.get("/api/v1/jobs/{job_id}/preview")
+async def get_preview(
+    job_id: str,
+    token: str | None = None,
+    x_api_key: str = Header(default=""),
+) -> FileResponse:
+    if not verify_preview_token(job_id, token):
+        await require_api_key(x_api_key)
     with connect() as connection:
         row = connection.execute(
             "SELECT status, clip_name FROM jobs WHERE id=?", (job_id,)
