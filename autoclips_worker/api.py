@@ -232,7 +232,7 @@ def update_job(
     if row and row["notion_page_id"]:
         notion_status = {
             "queued": "في الانتظار",
-            "downloading": "جارٍ تنزيل المصدر", 
+            "downloading": "في الانتظار",
             "processing": "قيد المعالجة",
             "preview_ready": "المعاينة جاهزة",
             "publishing": "موافق للنشر",
