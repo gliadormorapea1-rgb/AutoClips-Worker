@@ -33,7 +33,7 @@ class ClipProcessorTests(unittest.TestCase):
             write_srt(segments, 0, 20, path)
             data = path.read_text(encoding="utf-8")
         self.assertIn("1\n00:00:05,000 --> 00:00:09,000", data)
-        self.assertIn("الترجمة العربية", data)
+        self.assertIn("للترجمة العربية", data)
 
 
 if __name__ == "__main__":
