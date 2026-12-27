@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import os
 import secrets
@@ -27,8 +28,10 @@ for directory in (SOURCE_DIR, OUTPUT_DIR):
 
 
 def connect() -> sqlite3.Connection:
-    connection = sqlite3.connect(DB_PATH)
+    connection = sqlite3.connect(DB_PATH, timeout=30)
     connection.row_factory = sqlite3.Row
+    connection.execute("PRAGMA busy_timeout = 30000")
+    connection.execute("PRAGMA journal_mode = WAL")
     return connection
 
 
@@ -50,7 +53,7 @@ def init_db() -> None:
 
 
 init_db()
-app = FastAPI(title="AutoClips Worker API", version="1.0.0")
+app = FastAPI(title="AutoClips Worker API", version="1.1.0")
 
 
 async def require_api_key(x_api_key: str = Header(default="")) -> None:
@@ -116,7 +119,6 @@ def process_job(job_id: str, source_path: Path) -> None:
         )
         update_job(job_id, "preview_ready", clip_name=clip.name)
     except Exception:
-        # Keep detailed diagnostics in the private server log, not the API response.
         logger.exception("Processing failed for job %s", job_id)
         update_job(
             job_id,
@@ -125,6 +127,48 @@ def process_job(job_id: str, source_path: Path) -> None:
         )
     finally:
         source_path.unlink(missing_ok=True)
+
+
+def recover_interrupted_jobs() -> list[tuple[str, Path]]:
+    """Requeue unfinished jobs after restart when their source files still exist."""
+    recovered: list[tuple[str, Path]] = []
+    with connect() as connection:
+        rows = connection.execute(
+            "SELECT id, source_name FROM jobs WHERE status IN ('queued', 'processing')"
+        ).fetchall()
+
+        for row in rows:
+            source_name = Path(row["source_name"]).name
+            source_path = (SOURCE_DIR / source_name).resolve()
+            if source_path.parent != SOURCE_DIR.resolve() or not source_path.is_file():
+                connection.execute(
+                    """
+                    UPDATE jobs
+                    SET status='failed',
+                        error='Source file is missing after server restart.',
+                        updated_at=CURRENT_TIMESTAMP
+                    WHERE id=?
+                    """,
+                    (row["id"],),
+                )
+                continue
+
+            connection.execute(
+                """
+                UPDATE jobs
+                SET status='queued', error=NULL, updated_at=CURRENT_TIMESTAMP
+                WHERE id=?
+                """,
+                (row["id"],),
+            )
+            recovered.append((row["id"], source_path))
+    return recovered
+
+
+@app.on_event("startup")
+async def resume_interrupted_jobs() -> None:
+    for job_id, source_path in recover_interrupted_jobs():
+        asyncio.create_task(asyncio.to_thread(process_job, job_id, source_path))
 
 
 @app.get("/health")
