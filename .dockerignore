@@ -1,0 +1,13 @@
+.git
+.github
+__pycache__
+*.py[cod]
+.venv
+venv
+previews
+*.mp4
+*.mov
+*.mkv
+*.webm
+*.m4v
+.env
