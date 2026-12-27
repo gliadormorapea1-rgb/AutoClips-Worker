@@ -63,11 +63,15 @@ The Notion sync is best-effort: a Notion API outage does not cancel video proces
 
 ### YouTube publishing (manual approval only)
 
-Configure these secrets on the worker host, never in Git:
-- `YOUTUBE_OAUTH_CLIENT_ID`
-- `YOUTUBE_OAUTH_CLIENT_SECRET`
-- `YOUTUBE_OAUTH_REFRESH_TOKEN`
-- `YOUTUBE_CHANNEL_ID`
+Configure these server-side values on the worker host, never in Git:
+- `YOUTUBE_OAUTH_CLIENT_ID` and `YOUTUBE_OAUTH_CLIENT_SECRET` from a Google OAuth **Web application** client.
+- `YOUTUBE_OAUTH_REDIRECT_URI`: exactly `https://YOUR-HTTPS-HOST/api/v1/youtube/oauth/callback`; register this exact URI in Google Cloud.
+- `YOUTUBE_CHANNEL_ID`: the destination channel ID. The worker verifies this before storing authorization and again before every upload.
+- `AUTOCLIPS_TOKEN_ENCRYPTION_KEY`: generate a Fernet key with `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`. Keep this key private and back it up securely; losing it means the stored refresh token cannot be decrypted.
+
+After the worker is deployed behind HTTPS and these values are configured, open `/portal`, enter the worker API key, and press **ربط حساب Google / YouTube**. Google handles sign-in and consent; the worker receives the callback, validates a one-time state value, checks that the authorized account owns the configured destination channel, and stores only an encrypted refresh token in its persistent SQLite database. The browser never receives the refresh token. The authorization requests `youtube.upload` and `youtube.readonly` so the worker can upload and verify the channel identity. Do not send Google passwords or verification codes to anyone.
+
+The OAuth callback must be reachable over HTTPS (except local development on localhost). If Google does not return an offline refresh token or the channel identity does not match, the connection fails closed. Google says refresh tokens issued while an external OAuth app is in Testing expire after 7 days for these non-basic scopes; unattended use therefore requires an appropriate production publishing state and any verification Google requires. [Google web-server OAuth flow](https://developers.google.com/identity/protocols/oauth2/web-server) · [Google token-expiration rules](https://developers.google.com/identity/protocols/oauth2).
 
 The refresh token must be authorized for both `https://www.googleapis.com/auth/youtube.upload` and `https://www.googleapis.com/auth/youtube.readonly`. The worker checks `channels.list(mine=true)` and refuses to upload if the authenticated account does not own the configured destination channel. Google OAuth credentials and tokens must remain private; the user authorizes through Google's OAuth consent screen, not by sharing a Google password. Important: Google states that refresh tokens issued while an external OAuth app is in Testing expire after 7 days for these non-basic scopes. For unattended use, the OAuth app must be moved to an appropriate production state; an unverified external app may show warnings and is subject to user limits, while verification requirements depend on the requested scopes. If the token expires or is revoked, uploads fail closed until the user reauthorizes. [Google token-expiration rules](https://developers.google.com/identity/protocols/oauth2).
 
