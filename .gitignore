@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+.previews/
+previews/
+*.mp4
+*.srt
+*.db
+credentials/
+token.json
+client_secret*.json
