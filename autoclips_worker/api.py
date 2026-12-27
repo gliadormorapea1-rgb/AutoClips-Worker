@@ -1,3 +1,4 @@
+import logging
 import os
 import secrets
 import sqlite3
@@ -8,6 +9,8 @@ from fastapi import BackgroundTasks, Depends, FastAPI, File, Header, HTTPExcepti
 from fastapi.responses import FileResponse
 
 from .processor import create_vertical_clip
+
+logger = logging.getLogger("autoclips.worker")
 
 BASE_DIR = Path(os.getenv("AUTOCLIPS_DATA_DIR", "./data")).expanduser().resolve()
 SOURCE_DIR = BASE_DIR / "sources"
@@ -112,8 +115,14 @@ def process_job(job_id: str, source_path: Path) -> None:
             max_source_seconds=MAX_SOURCE_SECONDS,
         )
         update_job(job_id, "preview_ready", clip_name=clip.name)
-    except Exception as exc:
-        update_job(job_id, "failed", error=str(exc)[:500])
+    except Exception:
+        # Keep detailed diagnostics in the private server log, not the API response.
+        logger.exception("Processing failed for job %s", job_id)
+        update_job(
+            job_id,
+            "failed",
+            error="Processing failed. Check the private server log using the job ID.",
+        )
     finally:
         source_path.unlink(missing_ok=True)
 
