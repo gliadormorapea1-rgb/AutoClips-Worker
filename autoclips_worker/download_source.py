@@ -93,10 +93,11 @@ def download_public_video(url: str, output_dir: Path, max_mb: int = 200) -> Path
         declared = response.getheader("Content-Length")
         if declared:
             try:
-                if int(declared) > max_mb * 1024 * 1024:
-                    raise DownloadError("The source video exceeds the configured size limit.")
-            except ValueError:
-                raise DownloadError("The server returned an invalid content length.")
+                declared_size = int(declared)
+            except ValueError as exc:
+                raise DownloadError("The server returned an invalid content length.") from exc
+            if declared_size > max_mb * 1024 * 1024:
+                raise DownloadError("The source video exceeds the configured size limit.")
         with destination.open("wb") as output:
             while True:
                 chunk = response.read(CHUNK_SIZE)
