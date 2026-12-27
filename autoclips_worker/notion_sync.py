@@ -23,6 +23,7 @@ def update_notion_page(
     *,
     preview_url: str | None = None,
     note: str | None = None,
+    rights_confirmed: bool = False,
 ) -> None:
     """Update only the AutoClips status, preview URL, and notes properties."""
     if not NOTION_TOKEN:
@@ -32,6 +33,8 @@ def update_notion_page(
     properties = {
         "الحالة": {"status": {"name": status}},
     }
+    if rights_confirmed:
+        properties["تأكيد الحقوق"] = {"checkbox": True}
     if preview_url is not None:
         properties["رابط المعاينة"] = {"url": preview_url}
     if note is not None:
