@@ -25,6 +25,12 @@ class WorkerApiTests(unittest.TestCase):
             with self.subTest(filename=filename):
                 self.assertEqual(api.validate_upload_name(filename), expected)
 
+    def test_upload_requires_explicit_rights_confirmation(self):
+        api.require_rights_confirmation(True)
+        with self.assertRaises(HTTPException) as error:
+            api.require_rights_confirmation(False)
+        self.assertEqual(error.exception.status_code, 400)
+
     def test_rejects_unsupported_or_missing_extension(self):
         for filename in ("video.exe", "video", None):
             with self.subTest(filename=filename):
