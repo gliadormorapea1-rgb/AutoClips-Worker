@@ -1,4 +1,5 @@
 import os
+import sqlite3
 from pathlib import Path
 
 from google.oauth2.credentials import Credentials
@@ -6,18 +7,38 @@ from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload
 from google.auth.transport.requests import Request
 
+from .oauth_security import decrypt_refresh_token
+
 UPLOAD_SCOPE = "https://www.googleapis.com/auth/youtube.upload"
 CHANNEL_READ_SCOPE = "https://www.googleapis.com/auth/youtube.readonly"
+
+
+def get_refresh_token() -> str:
+    # Prefer the encrypted token obtained through the OAuth callback.
+    data_dir = Path(os.getenv("AUTOCLIPS_DATA_DIR", "./data")).expanduser().resolve()
+    database = data_dir / "jobs.sqlite3"
+    expected_channel = os.getenv("YOUTUBE_CHANNEL_ID", "").strip()
+    if database.is_file():
+        try:
+            with sqlite3.connect(database, timeout=5) as connection:
+                row = connection.execute(
+                    "SELECT encrypted_refresh_token, channel_id FROM oauth_credentials WHERE provider='youtube'"
+                ).fetchone()
+            if row and row[1] == expected_channel:
+                return decrypt_refresh_token(row[0])
+        except (sqlite3.Error, RuntimeError):
+            pass
+    # Backward-compatible fallback for existing private deployments.
+    return os.getenv("YOUTUBE_OAUTH_REFRESH_TOKEN", "").strip()
 
 
 def is_configured() -> bool:
     required = (
         "YOUTUBE_OAUTH_CLIENT_ID",
         "YOUTUBE_OAUTH_CLIENT_SECRET",
-        "YOUTUBE_OAUTH_REFRESH_TOKEN",
         "YOUTUBE_CHANNEL_ID",
     )
-    return all(os.getenv(name, "").strip() for name in required)
+    return all(os.getenv(name, "").strip() for name in required) and bool(get_refresh_token())
 
 
 def publish_video(
@@ -41,7 +62,7 @@ def publish_video(
 
     credentials = Credentials(
         token=None,
-        refresh_token=os.environ["YOUTUBE_OAUTH_REFRESH_TOKEN"].strip(),
+        refresh_token=get_refresh_token(),
         token_uri="https://oauth2.googleapis.com/token",
         client_id=os.environ["YOUTUBE_OAUTH_CLIENT_ID"].strip(),
         client_secret=os.environ["YOUTUBE_OAUTH_CLIENT_SECRET"].strip(),
