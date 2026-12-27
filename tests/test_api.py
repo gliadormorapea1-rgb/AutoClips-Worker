@@ -1,9 +1,8 @@
 import asyncio
 import os
-import sqlite3
 import tempfile
+import time
 import unittest
-from pathlib import Path
 from unittest.mock import patch
 
 _TEST_DATA_DIR = tempfile.mkdtemp(prefix="autoclips-api-tests-")
@@ -13,6 +12,7 @@ os.environ.pop("AUTOCLIPS_API_KEY", None)
 from fastapi import HTTPException
 
 from autoclips_worker import api
+from autoclips_worker.notion_sync import normalize_page_id
 
 
 class WorkerApiTests(unittest.TestCase):
@@ -36,6 +36,34 @@ class WorkerApiTests(unittest.TestCase):
         with self.assertRaises(HTTPException) as error:
             asyncio.run(api.require_api_key("anything"))
         self.assertEqual(error.exception.status_code, 401)
+
+    def test_notion_page_id_normalization_and_validation(self):
+        self.assertEqual(
+            normalize_page_id("12345678-1234-1234-1234-123456789abc"),
+            "12345678123412341234123456789abc",
+        )
+        with self.assertRaises(ValueError):
+            normalize_page_id("not-a-page-id")
+
+    def test_preview_token_is_valid_and_expires(self):
+        job_id = "a" * 32
+        with patch.object(api, "PREVIEW_SIGNING_KEY", "s" * 48):
+            expiry = int(time.time()) + 300
+            token = api.create_preview_token(job_id, expiry)
+            self.assertTrue(api.verify_preview_token(job_id, token))
+            self.assertFalse(api.verify_preview_token("b" * 32, token))
+            expired = api.create_preview_token(job_id, int(time.time()) - 10)
+            self.assertFalse(api.verify_preview_token(job_id, expired))
+
+    def test_preview_url_requires_public_base_and_signing_key(self):
+        with patch.object(api, "PREVIEW_SIGNING_KEY", ""), patch.object(
+            api, "PUBLIC_API_BASE_URL", "https://clips.example"
+        ):
+            self.assertIsNone(api.make_preview_url("a" * 32))
+        with patch.object(api, "PREVIEW_SIGNING_KEY", "s" * 48), patch.object(
+            api, "PUBLIC_API_BASE_URL", "https://clips.example"
+        ):
+            self.assertIn("/api/v1/jobs/", api.make_preview_url("a" * 32))
 
     def test_processing_failure_hides_internal_error_and_cleans_source(self):
         job_id = "failure-test"
