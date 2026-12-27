@@ -78,7 +78,11 @@ async function poll(jobId, waitForPublish=false) {
       }
       video.hidden = false;
       show("المعاينة جاهزة. شاهدها وراجعها يدويًا. لن يحدث نشر دون موافقتك الصريحة في Notion ثم ضغط زر النشر.", "ok");
-      $("publishPanel").hidden = !activeNotionPageId || waitForPublish;
+      $("publishPanel").hidden = !activeNotionPageId;
+      if (waitForPublish && job.error) {
+        show("لم يكتمل النشر: " + job.error + " راجع صفحة Notion وأعد الموافقة قبل المحاولة مرة أخرى.", "error");
+        return;
+      }
       if (waitForPublish) return;
       return;
     }
