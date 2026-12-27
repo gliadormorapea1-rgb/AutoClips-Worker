@@ -158,3 +158,20 @@ A public, static Arabic project dashboard is available in `site/index.html`. It 
 The deployment workflow is `.github/workflows/pages.yml`. To activate it once, open **Settings → Pages** in this repository and set **Build and deployment → Source** to **GitHub Actions**. Then open the Actions tab and run **Deploy AutoClips control page** (or push a change under `site/`). The workflow uses standard GitHub-hosted runners in this public repository. The site URL will be `https://gliadormorapea1-rgb.github.io/AutoClips-Worker/` after GitHub reports a successful deployment.
 
 **Important:** GitHub Pages is only the static dashboard. The video worker, private upload endpoint, persistent media storage, Notion API integration secrets, and YouTube OAuth callback are not hosted by Pages. No automatic video processing or daily publishing is active. Do not put video files, private download links, OAuth credentials, API keys, or Notion tokens in this public repository.
+
+
+## Manual one-off processing through GitHub Actions
+
+The public repository now includes a **manual, one-video-at-a-time** workflow named **Process one authorized video (manual)**. It uses a standard GitHub-hosted runner to download one public direct HTTPS video file, run the existing FFmpeg/Whisper processor, and attach the MP4 preview as a short-lived workflow artifact.
+
+Important limitations and privacy rules:
+
+- This is an on-demand processing run, not an always-on API, queue, or daily scheduler.
+- The source must be a direct HTTPS file URL whose path ends in `.mp4`, `.mov`, `.mkv`, `.webm`, or `.m4v`. YouTube watch URLs are rejected; the workflow does not use yt-dlp or bypass YouTube access controls.
+- The downloader rejects redirects, URL query strings, signed links, embedded credentials, non-public IP addresses, and files larger than 200 MB. Use a direct public link without a token or query string.
+- **This repository is public.** Workflow input values, run logs, and generated artifacts may be visible to anyone who can read the repository. Only use media that is already public and non-sensitive. Never submit private, confidential, or tokenized media links.
+- The preview artifact is retained for one day. Download it from the completed workflow run's Artifacts section.
+- This workflow does not update Notion, does not connect Google OAuth, and does not publish to YouTube. Publishing remains a separate approval-gated operation that requires the private API service.
+- A public Actions runner is suitable only for temporary processing. It does not provide persistent storage, a durable queue, or a permanent HTTPS API.
+
+To run it: open **Actions** → **Process one authorized video (manual)** → **Run workflow**, enter the direct public video-file URL, and start the run. Review the workflow input and artifact visibility warning before proceeding.
