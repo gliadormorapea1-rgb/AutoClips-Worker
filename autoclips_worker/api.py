@@ -252,6 +252,7 @@ def process_job(job_id: str, source_path: Path) -> None:
 def recover_interrupted_jobs() -> list[tuple[str, Path]]:
     """Requeue unfinished jobs after restart when their source files still exist."""
     recovered: list[tuple[str, Path]] = []
+    interrupted_pages: list[str] = []
     with connect() as connection:
         interrupted_publishing = connection.execute(
             "SELECT id, notion_page_id FROM jobs WHERE status='publishing'"
@@ -268,10 +269,7 @@ def recover_interrupted_jobs() -> list[tuple[str, Path]]:
                 (row["id"],),
             )
             if row["notion_page_id"]:
-                sync_notion_safely(
-                    row["notion_page_id"], "فشل",
-                    note="توقف رفع YouTube أثناء إعادة تشغيل الخادم. افحص القناة المستهدفة قبل إعادة المحاولة لتجنب نشر نسخة مكررة.",
-                )
+                interrupted_pages.append(row["notion_page_id"])
 
         rows = connection.execute(
             "SELECT id, source_name FROM jobs WHERE status IN ('queued', 'processing')"
@@ -302,6 +300,12 @@ def recover_interrupted_jobs() -> list[tuple[str, Path]]:
                 (row["id"],),
             )
             recovered.append((row["id"], source_path))
+
+    for page_id in interrupted_pages:
+        sync_notion_safely(
+            page_id, "فشل",
+            note="توقف رفع YouTube أثناء إعادة تشغيل الخادم. افحص القناة المستهدفة قبل إعادة المحاولة لتجنب نشر نسخة مكررة.",
+        )
     return recovered
 
 
