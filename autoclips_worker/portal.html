@@ -21,12 +21,16 @@ video{width:100%;max-height:70vh;background:#05070a;border-radius:12px;margin-to
 <main>
 <section class="panel">
 <h1>🎬 AutoClips</h1>
-<p class="muted">ارفع ملف فيديو مصرحًا باستخدامه، وسيجهّز النظام معاينة عمودية بترجمة عربية. لن يتم نشر أي شيء على YouTube من هذه الصفحة.</p>
+<p class="muted">أدخل رابط مصدر يسمح بالتنزيل أو ارفع ملف الفيديو. سيستخدم AutoClips محرك ytdlbot الأصلي دون تعديل ملفاته، ثم يجهّز معاينة عمودية بترجمة عربية. لا يتم النشر تلقائيًا.</p>
 <label class="field" for="key">مفتاح الوصول</label>
 <input id="key" type="password" autocomplete="off" placeholder="X-API-Key">
 <label class="field" for="page">معرّف صفحة طلب Notion (اختياري)</label>
 <input id="page" inputmode="text" autocomplete="off" placeholder="UUID لصفحة الطلب">
-<label class="field" for="file">ملف الفيديو الأصلي</label>
+<label class="field" for="sourceUrl">رابط الفيديو</label>
+<input id="sourceUrl" type="url" inputmode="url" autocomplete="url" placeholder="https://example.com/video.mp4">
+<button id="urlSubmit" type="button">تنزيل الرابط وبدء المعالجة</button>
+<p class="small">يجب أن يكون النطاق ضمن قائمة المصادر المسموح بها في إعدادات الخادم. روابط صفحات YouTube غير مدعومة عبر التنزيل.</p>
+<label class="field" for="file">أو ارفع ملف الفيديو الأصلي</label>
 <input id="file" type="file" accept=".mp4,.mov,.mkv,.webm,.m4v,video/*">
 <label class="field" style="display:flex;gap:10px;align-items:flex-start;font-weight:500"><input id="rights" type="checkbox" style="width:auto;margin-top:5px" required><span>أؤكد أنني أملك هذا الفيديو أو لدي إذن صريح باستخدامه وإعادة نشره.</span></label>
 <button id="submit">رفع وبدء تجهيز المعاينة</button>
@@ -116,6 +120,34 @@ async function poll(jobId, waitForPublish=false) {
     await new Promise(resolve => setTimeout(resolve, 3000));
   }
 }
+$("urlSubmit").addEventListener("click", async () => {
+  const url = $("sourceUrl").value.trim();
+  const key = $("key").value.trim();
+  if (!url || !key) { show("أدخل رابط الفيديو ومفتاح الوصول أولًا.", "error"); return; }
+  if (!$("rights").checked) { show("يجب تأكيد امتلاك حقوق الفيديو أو وجود إذن صريح قبل التنزيل.", "error"); return; }
+  $("urlSubmit").disabled = true;
+  $("preview").hidden = true;
+  if (previewObjectUrl) URL.revokeObjectURL(previewObjectUrl);
+  activeKey = key;
+  activeNotionPageId = $("page").value.trim();
+  try {
+    const data = new FormData();
+    data.append("url", url);
+    data.append("rights_confirmed", "true");
+    if (activeNotionPageId) data.append("notion_page_id", activeNotionPageId);
+    show("جارٍ إرسال الرابط إلى محرك التنزيل...");
+    const response = await fetch("/api/v1/jobs/from-url", {method:"POST",headers:{"X-API-Key":activeKey},body:data});
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.detail || ("HTTP " + response.status));
+    activeJob = result.job_id;
+    await poll(activeJob);
+  } catch (error) {
+    show("تعذر تنزيل الرابط: " + error.message, "error");
+  } finally {
+    $("urlSubmit").disabled = false;
+  }
+});
+
 $("submit").addEventListener("click", async () => {
   const file = $("file").files[0];
   const key = $("key").value.trim();

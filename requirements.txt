@@ -5,3 +5,11 @@ faster-whisper==1.1.1
 google-api-python-client>=2.150,<3
 google-auth-oauthlib>=1.2,<2
 cryptography>=43,<47
+
+# Minimal runtime dependencies for the unmodified ytdlbot DownloadEngine
+yt-dlp[default]>=2025.3.21
+ffmpeg-python>=0.2.0
+filetype>=1.2.0
+requests>=2.34.2
+python-dotenv>=1.2.4
+kurigram>=2.1.38,<3

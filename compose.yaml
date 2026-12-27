@@ -27,5 +27,4 @@ services:
 
 networks:
   autoclips-net:
-    external: true
-    name: autoclips-net
+    driver: bridge
