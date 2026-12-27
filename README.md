@@ -12,6 +12,8 @@ A small worker that turns an **already-authorized video file** into an Arabic-ca
 
 ## API service
 
+After deployment, open `https://YOUR-HTTPS-HOST/portal` to use the private upload-and-preview page. Enter the API key for that session, select an authorized video file, and optionally enter the Notion request page UUID. The key is held only in page memory and is not saved to browser storage. The portal does not publish to YouTube.
+
 The container runs an authenticated FastAPI service with a SQLite job ledger. Uploads are limited to 200 MB by default; source videos are limited to 15 minutes and the target preview is 60 seconds.
 
 Generate secrets locally; never commit them:
@@ -55,7 +57,7 @@ The Notion sync is best-effort: a Notion API outage does not cancel video proces
 
 ### Upload and inspect jobs
 
-Upload an authorized source file:
+You can upload through the `/portal` page above or through the API directly. Upload an authorized source file:
 
 ```bash
 curl -X POST "$AUTOCLIPS_PUBLIC_API_BASE_URL/api/v1/jobs" \
