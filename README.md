@@ -12,7 +12,7 @@ A small worker that turns an **already-authorized video file** into an Arabic-ca
 
 ## API service
 
-After deployment, open `https://YOUR-HTTPS-HOST/portal` to use the private upload-and-preview page. Enter the API key for that session, select an authorized video file, and optionally enter the Notion request page UUID. The key is held only in page memory and is not saved to browser storage. The portal does not publish to YouTube.
+After deployment, open `https://YOUR-HTTPS-HOST/portal` to use the private upload-and-preview page. Enter the API key for that session, select an authorized video file, and optionally enter the Notion request page UUID. The key is held only in page memory and is not saved to browser storage. The portal requires the uploader to confirm that they own the video or have explicit reuse permission. The portal does not publish to YouTube.
 
 The container runs an authenticated FastAPI service with a SQLite job ledger. Uploads are limited to 200 MB by default; source videos are limited to 15 minutes and the target preview is 60 seconds.
 
@@ -46,7 +46,10 @@ curl -X POST "$AUTOCLIPS_PUBLIC_API_BASE_URL/api/v1/jobs" \
   -F "notion_page_id=NOTION_PAGE_UUID"
 ```
 
+The upload portal requires an explicit rights confirmation before accepting any source file. When a Notion page ID is supplied, the worker also checks the confirmation in the upload form and sets the `تأكيد الحقوق` checkbox on that Notion page. This is an accountability step, not a legal verification of ownership or license.
+
 The worker updates these exact Notion properties:
+- `تأكيد الحقوق`: checked after the user explicitly confirms rights in the upload portal.
 - `الحالة`: في الانتظار → قيد المعالجة → المعاينة جاهزة (or فشل).
 - `رابط المعاينة`: a signed preview link, only when both the public HTTPS base URL and a signing key are configured.
 - `ملاحظات / الخطأ`: a short job reference or safe error message.
@@ -114,4 +117,4 @@ The public repository runs Python compilation and unit tests on pushes, pull req
 python -m unittest discover -s tests -v
 ```
 
-Tests cover highlight-window selection, subtitle generation, API key enforcement, safe error handling, source cleanup, interrupted-job recovery, Notion page ID validation, and signed preview tokens. They do not download, process, or publish any real video.
+Tests cover highlight-window selection, subtitle generation, API key enforcement, explicit rights confirmation, safe error handling, source cleanup, interrupted-job recovery, Notion page ID validation, and signed preview tokens. They do not download, process, or publish any real video.
