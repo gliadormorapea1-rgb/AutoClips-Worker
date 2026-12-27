@@ -11,7 +11,7 @@ from pathlib import Path
 from urllib.parse import urlencode
 
 from fastapi import BackgroundTasks, Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, RedirectResponse
 
 from .notion_sync import (
     get_notion_publish_approval,
@@ -21,6 +21,13 @@ from .notion_sync import (
 from .processor import create_vertical_clip
 from .youtube_publish import is_configured as youtube_is_configured
 from .youtube_publish import publish_video
+from .oauth_security import (
+    YOUTUBE_SCOPES,
+    build_oauth_flow,
+    encrypt_refresh_token,
+    oauth_client_configured,
+    verify_destination_channel,
+)
 
 logger = logging.getLogger("autoclips.worker")
 
@@ -71,10 +78,28 @@ def init_db() -> None:
             connection.execute("ALTER TABLE jobs ADD COLUMN notion_page_id TEXT")
         if "youtube_video_id" not in columns:
             connection.execute("ALTER TABLE jobs ADD COLUMN youtube_video_id TEXT")
+        connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS youtube_oauth_states (
+                state_hash TEXT PRIMARY KEY,
+                expires_at INTEGER NOT NULL
+            )
+            """
+        )
+        connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS oauth_credentials (
+                provider TEXT PRIMARY KEY,
+                encrypted_refresh_token TEXT NOT NULL,
+                channel_id TEXT NOT NULL,
+                updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+            """
+        )
 
 
 init_db()
-app = FastAPI(title="AutoClips Worker API", version="1.3.0")
+app = FastAPI(title="AutoClips Worker API", version="1.4.0")
 
 
 async def require_api_key(x_api_key: str = Header(default="")) -> None:
@@ -319,6 +344,95 @@ async def resume_interrupted_jobs() -> None:
 def portal() -> FileResponse:
     return FileResponse(Path(__file__).with_name("portal.html"), media_type="text/html")
 
+
+
+
+@app.get("/api/v1/youtube/oauth/start", dependencies=[Depends(require_api_key)])
+def start_youtube_oauth() -> dict:
+    if not oauth_client_configured():
+        raise HTTPException(
+            status_code=503,
+            detail="Google OAuth client, HTTPS callback, destination channel, and token encryption key must be configured first.",
+        )
+    redirect_uri = os.getenv("YOUTUBE_OAUTH_REDIRECT_URI", "").strip()
+    if not redirect_uri.startswith("https://") and not redirect_uri.startswith("http://localhost"):
+        raise HTTPException(status_code=503, detail="The Google OAuth callback must use HTTPS.")
+    state = secrets.token_urlsafe(32)
+    expires_at = int(time.time()) + 600
+    state_hash = hashlib.sha256(state.encode("utf-8")).hexdigest()
+    with connect() as connection:
+        connection.execute("DELETE FROM youtube_oauth_states WHERE expires_at < ?", (int(time.time()),))
+        connection.execute(
+            "INSERT INTO youtube_oauth_states(state_hash, expires_at) VALUES (?, ?)",
+            (state_hash, expires_at),
+        )
+    try:
+        flow = build_oauth_flow(redirect_uri, state=state)
+        authorization_url, _ = flow.authorization_url(
+            access_type="offline",
+            include_granted_scopes="true",
+            prompt="consent",
+        )
+    except Exception:
+        logger.exception("Could not start YouTube OAuth")
+        raise HTTPException(status_code=503, detail="Could not start Google authorization.") from None
+    return {"authorization_url": authorization_url}
+
+
+@app.get("/api/v1/youtube/oauth/callback", include_in_schema=False)
+def youtube_oauth_callback(
+    code: str = "",
+    state: str = "",
+    error: str = "",
+):
+    if error or not code or not state:
+        return RedirectResponse("/portal?youtube=denied", status_code=303)
+
+    state_hash = hashlib.sha256(state.encode("utf-8")).hexdigest()
+    with connect() as connection:
+        row = connection.execute(
+            "SELECT expires_at FROM youtube_oauth_states WHERE state_hash=?",
+            (state_hash,),
+        ).fetchone()
+        connection.execute(
+            "DELETE FROM youtube_oauth_states WHERE state_hash=?",
+            (state_hash,),
+        )
+    if row is None or int(row["expires_at"]) < int(time.time()):
+        return RedirectResponse("/portal?youtube=invalid_state", status_code=303)
+
+    redirect_uri = os.getenv("YOUTUBE_OAUTH_REDIRECT_URI", "").strip()
+    expected_channel = os.getenv("YOUTUBE_CHANNEL_ID", "").strip()
+    try:
+        flow = build_oauth_flow(redirect_uri, state=state)
+        flow.fetch_token(code=code)
+        credentials = flow.credentials
+        granted_scopes = set(credentials.granted_scopes or [])
+        if granted_scopes and not set(YOUTUBE_SCOPES).issubset(granted_scopes):
+            raise RuntimeError("The required YouTube permissions were not granted.")
+        if not credentials.refresh_token:
+            raise RuntimeError("Google did not return an offline refresh token. Reconnect and approve offline access.")
+        if not expected_channel:
+            raise RuntimeError("The destination YouTube channel is not configured.")
+        verify_destination_channel(credentials, expected_channel)
+        encrypted_token = encrypt_refresh_token(credentials.refresh_token)
+        with connect() as connection:
+            connection.execute(
+                """
+                INSERT INTO oauth_credentials(provider, encrypted_refresh_token, channel_id, updated_at)
+                VALUES ('youtube', ?, ?, CURRENT_TIMESTAMP)
+                ON CONFLICT(provider) DO UPDATE SET
+                    encrypted_refresh_token=excluded.encrypted_refresh_token,
+                    channel_id=excluded.channel_id,
+                    updated_at=CURRENT_TIMESTAMP
+                """,
+                (encrypted_token, expected_channel),
+            )
+    except Exception:
+        logger.exception("YouTube OAuth callback failed; authorization was not stored")
+        return RedirectResponse("/portal?youtube=failed", status_code=303)
+
+    return RedirectResponse("/portal?youtube=connected", status_code=303)
 
 @app.get("/health")
 def health() -> dict:
