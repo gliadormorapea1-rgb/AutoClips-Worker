@@ -31,6 +31,11 @@ video{width:100%;max-height:70vh;background:#05070a;border-radius:12px;margin-to
 <label class="field" style="display:flex;gap:10px;align-items:flex-start;font-weight:500"><input id="rights" type="checkbox" style="width:auto;margin-top:5px" required><span>أؤكد أنني أملك هذا الفيديو أو لدي إذن صريح باستخدامه وإعادة نشره.</span></label>
 <button id="submit">رفع وبدء تجهيز المعاينة</button>
 <p class="small">مفتاح الوصول لا يُحفظ في المتصفح ولا يُرسل إلا إلى نفس الخادم. استخدم هذه الصفحة عبر HTTPS فقط.</p>
+<div class="panel" style="margin:18px 0 0;background:#151b29">
+<h3>ربط قناة YouTube</h3>
+<p class="muted">أدخل مفتاح الوصول بالأعلى، ثم اضغط لفتح صفحة Google الرسمية ومنح صلاحية الرفع للقناة المحددة في إعدادات الخادم. لن يتم نشر أي فيديو بمجرد الربط.</p>
+<button id="connectYoutube" type="button">ربط حساب Google / YouTube</button>
+</div>
 </section>
 <section class="panel" aria-live="polite">
 <h2>حالة الطلب</h2>
@@ -53,6 +58,28 @@ let activeKey = "";
 let activeNotionPageId = "";
 let previewObjectUrl = null;
 function show(message, kind="") { $("status").textContent = message; $("status").className = "status " + kind; }
+
+const oauthResult = new URLSearchParams(window.location.search).get("youtube");
+if (oauthResult === "connected") show("تم ربط حساب YouTube والتحقق من القناة. لم يتم نشر أي فيديو.", "ok");
+if (oauthResult === "denied") show("تم إلغاء ربط YouTube من صفحة Google. لم يتم حفظ صلاحية جديدة.", "error");
+if (oauthResult === "invalid_state" || oauthResult === "failed") show("تعذر إكمال ربط YouTube. أعد المحاولة أو راجع إعدادات OAuth في الخادم.", "error");
+$("connectYoutube").addEventListener("click", async () => {
+  const key = $("key").value.trim();
+  if (!key) { show("أدخل مفتاح الوصول أولًا.", "error"); return; }
+  $("connectYoutube").disabled = true;
+  try {
+    const response = await fetch("/api/v1/youtube/oauth/start", {headers:{"X-API-Key":key}});
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.detail || ("HTTP " + response.status));
+    if (!result.authorization_url || !result.authorization_url.startsWith("https://accounts.google.com/")) {
+      throw new Error("رابط التفويض غير صالح.");
+    }
+    window.location.assign(result.authorization_url);
+  } catch (error) {
+    show("تعذر بدء ربط YouTube: " + error.message, "error");
+    $("connectYoutube").disabled = false;
+  }
+});
 async function poll(jobId, waitForPublish=false) {
   for (;;) {
     const response = await fetch("/api/v1/jobs/" + encodeURIComponent(jobId), {headers:{"X-API-Key":activeKey}});
