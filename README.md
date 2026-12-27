@@ -12,7 +12,7 @@ A small, open-source worker that turns an **already-authorized video file** into
 
 ## API service
 
-The container runs an authenticated FastAPI service with a small SQLite job ledger. Uploads are limited to 200 MB by default; source videos are limited to 15 minutes and the target preview is 60 seconds.
+The container runs an authenticated FastAPI service with a SQLite job ledger. Uploads are limited to 200 MB by default; source videos are limited to 15 minutes and the target preview is 60 seconds.
 
 Generate a strong API key (at least 32 characters) and start the service:
 
@@ -49,7 +49,9 @@ curl http://localhost:8000/api/v1/jobs/JOB_ID/preview \
   --output preview.mp4
 ```
 
-Keep the API key private and expose the service only behind HTTPS and an appropriate access-control layer. The API's background job queue is process-local; use a persistent, supervised host and do not assume jobs survive a container restart. The first processing run may download the Whisper model. Review each preview manually.
+Keep the API key private and expose the service only behind HTTPS and an appropriate access-control layer. Set `AUTOCLIPS_DATA_DIR` to a persistent mounted volume in hosted deployments. On startup, the API requeues unfinished jobs whose source files still exist and marks jobs with missing source files as failed. SQLite uses WAL mode and a busy timeout.
+
+**Important limitations:** this is restart recovery, not a durable distributed queue. A single API process is assumed; do not run multiple replicas against the same SQLite database. Jobs can still be interrupted again, and previews are only durable if the output directory is on persistent storage. Use a persistent, supervised host. The first processing run may download the Whisper model. Review each preview manually.
 
 ## CLI alternative
 
@@ -81,4 +83,4 @@ The public repository runs Python compilation and unit tests on pushes, pull req
 python -m unittest discover -s tests -v
 ```
 
-Tests cover highlight-window selection and subtitle generation. They do not download, process, or publish any real video.
+Tests cover highlight-window selection, subtitle generation, API key enforcement, safe error handling, source cleanup, and recovery of interrupted jobs. They do not download, process, or publish any real video.
