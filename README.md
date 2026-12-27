@@ -149,3 +149,12 @@ python -m unittest discover -s tests -v
 ```
 
 Tests cover highlight-window selection, subtitle generation, API key enforcement, explicit rights confirmation, safe error handling, source cleanup, interrupted-job recovery (including safe handling of interrupted YouTube uploads), Notion page ID validation, signed preview tokens, the exact-preview approval gate, OAuth state rejection, offline-consent URL generation, and encrypted refresh-token storage. They do not connect to a real Google account, download, process, or publish any real video.
+
+
+## GitHub Pages control dashboard
+
+A public, static Arabic project dashboard is available in `site/index.html`. It contains links to the repository, Actions history, and the Notion request queue. It does not accept video uploads, store credentials, run Python, or process media.
+
+The deployment workflow is `.github/workflows/pages.yml`. To activate it once, open **Settings → Pages** in this repository and set **Build and deployment → Source** to **GitHub Actions**. Then open the Actions tab and run **Deploy AutoClips control page** (or push a change under `site/`). The workflow uses standard GitHub-hosted runners in this public repository. The site URL will be `https://gliadormorapea1-rgb.github.io/AutoClips-Worker/` after GitHub reports a successful deployment.
+
+**Important:** GitHub Pages is only the static dashboard. The video worker, private upload endpoint, persistent media storage, Notion API integration secrets, and YouTube OAuth callback are not hosted by Pages. No automatic video processing or daily publishing is active. Do not put video files, private download links, OAuth credentials, API keys, or Notion tokens in this public repository.
