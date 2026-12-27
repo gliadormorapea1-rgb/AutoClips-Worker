@@ -140,12 +140,21 @@ def clip_confirm_handler(client: Client, message: types.Message):
         compose,
         '      MODE: worker\n      WORKER_SESSION_DIR: /sessions\n',
         '      MODE: worker\n      WORKER_SESSION_DIR: /sessions\n'
-        '      AUTOCLIPS_API_URL: ${AUTOCLIPS_API_URL:-http://host.containers.internal:8000}\n'
+        '      AUTOCLIPS_API_URL: ${AUTOCLIPS_API_URL:-http://autoclips:8000}\n'
         '      AUTOCLIPS_API_KEY: ${AUTOCLIPS_API_KEY:?Set AUTOCLIPS_API_KEY in .env}\n',
+    )
+    replace_once(
+        compose,
+        '      - redis\n\n  flower:',
+        '      - redis\n    networks:\n      - default\n      - autoclips-net\n\n  flower:',
+    )
+    replace_once(
+        compose,
+        'volumes:\n  redis-data:\n  worker-sessions:\n',
+        'volumes:\n  redis-data:\n  worker-sessions:\n\nnetworks:\n  autoclips-net:\n    external: true\n    name: autoclips-net\n',
     )
     print("AutoClips integration installed.")
     print("Add AUTOCLIPS_API_KEY (32+ random characters) to ytdlbot/.env.")
-    print("Start the AutoClips API on the host at AUTOCLIPS_API_URL, then start the ytdlbot worker.")
     print("Use /clip-confirm only for a source you own or are explicitly licensed to download and reuse.")
     print("Original files were backed up as *.autoclips-backup.")
 
