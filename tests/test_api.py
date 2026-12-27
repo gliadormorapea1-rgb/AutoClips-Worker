@@ -137,6 +137,26 @@ class WorkerApiTests(unittest.TestCase):
         self.assertEqual(statuses["queued-test"], "queued")
         self.assertEqual(statuses["processing-test"], "queued")
 
+    def test_interrupted_youtube_publish_is_not_automatically_retried(self):
+        job_id = "interrupted-publish-test"
+        with api.connect() as connection:
+            connection.execute(
+                "INSERT OR REPLACE INTO jobs(id, status, source_name, notion_page_id) VALUES (?, ?, ?, ?)",
+                (job_id, "publishing", "ready.mp4", "12345678123412341234123456789abc"),
+            )
+
+        with patch.object(api, "sync_notion_safely") as sync:
+            recovered = api.recover_interrupted_jobs()
+
+        self.assertNotIn(job_id, {item[0] for item in recovered})
+        with api.connect() as connection:
+            row = connection.execute(
+                "SELECT status, error FROM jobs WHERE id=?", (job_id,)
+            ).fetchone()
+        self.assertEqual(row["status"], "failed")
+        self.assertIn("Check the destination YouTube channel", row["error"])
+        sync.assert_called_once()
+
     def test_recovery_marks_missing_source_as_failed(self):
         job_id = "missing-source-test"
         with api.connect() as connection:
