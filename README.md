@@ -6,13 +6,13 @@ A small worker that turns an **already-authorized video file** into an Arabic-ca
 
 - The worker accepts an uploaded file or a local file path. It never downloads a YouTube page or fetches arbitrary remote URLs.
 - Do not put source links, credentials, OAuth tokens, channel identifiers, private media, or personal data in this public repository or its issues.
-- This component creates previews only. It does not upload or publish to YouTube.
-- Publishing must remain in a separate private, authenticated component and must require explicit approval of the exact preview.
+- The worker can publish a finished preview through the official YouTube Data API, but only after checking the linked Notion page for rights confirmation, explicit approval, and a valid signed URL for that exact job preview.
+- Publishing is never automatic: a user must press the publish control in the portal after reviewing the preview and setting `قرار النشر` to `موافقة صريحة` in Notion.
 - Only process media you own or have permission to reuse.
 
 ## API service
 
-After deployment, open `https://YOUR-HTTPS-HOST/portal` to use the private upload-and-preview page. Enter the API key for that session, select an authorized video file, and optionally enter the Notion request page UUID. The key is held only in page memory and is not saved to browser storage. The portal requires the uploader to confirm that they own the video or have explicit reuse permission. The portal does not publish to YouTube.
+After deployment, open `https://YOUR-HTTPS-HOST/portal` to use the private upload-and-preview page. Enter the API key for that session, select an authorized video file, and optionally enter the Notion request page UUID. The key is held only in page memory and is not saved to browser storage. The portal requires the uploader to confirm that they own the video or have explicit reuse permission. It shows the YouTube publishing form only for a job linked to Notion; the publish API independently verifies the exact preview approval before upload.
 
 The container runs an authenticated FastAPI service with a SQLite job ledger. Uploads are limited to 200 MB by default; source videos are limited to 15 minutes and the target preview is 60 seconds.
 
@@ -43,20 +43,47 @@ When a file is uploaded, include the Notion request page ID as a multipart field
 curl -X POST "$AUTOCLIPS_PUBLIC_API_BASE_URL/api/v1/jobs" \
   -H "X-API-Key: $AUTOCLIPS_API_KEY" \
   -F "file=@authorized-video.mp4" \
-  -F "notion_page_id=NOTION_PAGE_UUID"
+  -F "notion_page_id=NOTION_PAGE_UUID" \\
+  -F "rights_confirmed=true"
 ```
 
 The upload portal requires an explicit rights confirmation before accepting any source file. When a Notion page ID is supplied, the worker also checks the confirmation in the upload form and sets the `تأكيد الحقوق` checkbox on that Notion page. This is an accountability step, not a legal verification of ownership or license.
 
 The worker updates these exact Notion properties:
 - `تأكيد الحقوق`: checked after the user explicitly confirms rights in the upload portal.
-- `الحالة`: في الانتظار → قيد المعالجة → المعاينة جاهزة (or فشل).
+- `الحالة`: في الانتظار → قيد المعالجة → المعاينة جاهزة → موافق للنشر → تم النشر (or فشل).
+- `قرار النشر`: reset to `لم تتم المراجعة` whenever a new preview is ready; must be set manually to `موافقة صريحة` before publishing.
+- `رابط YouTube`: set after a successful upload.
 - `رابط المعاينة`: a signed preview link, only when both the public HTTPS base URL and a signing key are configured.
 - `ملاحظات / الخطأ`: a short job reference or safe error message.
 
 Preview links are bearer links signed with HMAC-SHA256 and expire after 7 days by default. Change `AUTOCLIPS_PREVIEW_TOKEN_TTL_SECONDS` to adjust the lifetime. Anyone who receives a valid link can view that preview until it expires, so treat it as private. If signed preview access is not configured, the preview endpoint remains API-key protected and Notion will not receive a public preview URL.
 
 The Notion sync is best-effort: a Notion API outage does not cancel video processing. Check the private server log if the Notion status does not update. The Notion integration must be explicitly shared with the target database; a ChatGPT Notion connection alone is not an API token for this worker.
+
+### YouTube publishing (manual approval only)
+
+Configure these secrets on the worker host, never in Git:
+- `YOUTUBE_OAUTH_CLIENT_ID`
+- `YOUTUBE_OAUTH_CLIENT_SECRET`
+- `YOUTUBE_OAUTH_REFRESH_TOKEN`
+- `YOUTUBE_CHANNEL_ID`
+
+The refresh token must be authorized for both `https://www.googleapis.com/auth/youtube.upload` and `https://www.googleapis.com/auth/youtube.readonly`. The worker checks `channels.list(mine=true)` and refuses to upload if the authenticated account does not own the configured destination channel. Google OAuth credentials and tokens must remain private; the user authorizes through Google's OAuth consent screen, not by sharing a Google password.
+
+Publishing requires all of the following:
+1. The job is linked to a Notion request page.
+2. `تأكيد الحقوق` is checked.
+3. `قرار النشر` is manually set to `موافقة صريحة` after the exact preview is reviewed.
+4. The Notion `رابط المعاينة` contains a valid signed token for this exact job.
+5. The user presses the publish button in the portal and supplies a title (up to 100 characters), description, and optional tags.
+6. The worker re-checks approval immediately before uploading, verifies the destination channel, and then uploads publicly.
+
+The portal keeps the API key only in page memory for the current tab. Do not share the tab or the signed preview link. If a new preview is generated, the approval decision is reset. If the server restarts while a YouTube upload is in progress, the job is marked failed and is not automatically retried, because the upload may already have reached YouTube; check the destination channel before any retry to avoid duplicates.
+
+The YouTube upload uses the official `videos.insert` API. Google's current documentation lists a separate default bucket of 100 video uploads per day and 1 quota unit per upload; this is API quota, not a paid video-processing credit. [Quota details](https://developers.google.com/youtube/data/determine_quota_cost) · [OAuth scopes](https://developers.google.com/youtube/data/guides/authentication) · [Upload API](https://developers.google.com/youtube/data/reference/rest/v3/videos/insert).
+
+The publishing code is implemented but not connected to real OAuth credentials or tested against the user's channel yet. No video has been uploaded by this worker.
 
 ### Upload and inspect jobs
 
@@ -105,7 +132,7 @@ python -m autoclips_worker.cli /absolute/path/to/authorized-video.mp4 --output-d
 
 ## What is not connected yet
 
-This repository is a processing component, not a deployed cloud service. It does not fetch source videos from YouTube or publish to YouTube. The Notion sync is optional and only runs after a client uploads a video file and supplies the corresponding Notion page ID. A Notion database automation or a separate authenticated client is still needed to initiate uploads from the Notion queue. YouTube OAuth publishing, manual approval enforcement, a durable queue, and hosting remain separate tasks.
+This repository is not a deployed cloud service. It does not fetch source videos from YouTube. The user must upload an authorized source file through the portal. Notion sync and the approval-gated YouTube publisher are implemented but require server-side Notion and Google OAuth secrets. Notion database rows do not automatically transfer large video files to the worker. A durable queue, persistent hosting, OAuth setup, and an end-to-end live test remain outstanding.
 
 ## Continuous integration
 
@@ -117,4 +144,4 @@ The public repository runs Python compilation and unit tests on pushes, pull req
 python -m unittest discover -s tests -v
 ```
 
-Tests cover highlight-window selection, subtitle generation, API key enforcement, explicit rights confirmation, safe error handling, source cleanup, interrupted-job recovery, Notion page ID validation, and signed preview tokens. They do not download, process, or publish any real video.
+Tests cover highlight-window selection, subtitle generation, API key enforcement, explicit rights confirmation, safe error handling, source cleanup, interrupted-job recovery (including safe handling of interrupted YouTube uploads), Notion page ID validation, signed preview tokens, and the explicit Notion approval gate for the exact preview. They do not download, process, or publish any real video.
