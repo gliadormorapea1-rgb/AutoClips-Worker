@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#101827">
-<meta name="description" content="AutoClips — أرسل رابط فيديو مصرحًا به، عالجه، وشاهد المعاينة هنا.">
+<meta name="description" content="AutoClips — ارفع فيديو تملكه، عالجه في السحابة، وشاهد المعاينة.">
 <title>AutoClips — مركز التحكم</title>
 <style>
 :root{color-scheme:dark;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:#0b1020;color:#edf2ff}
@@ -16,24 +16,25 @@ h1{font-size:clamp(25px,5vw,38px);margin:0}.sub{color:#aab8d3;line-height:1.8;ma
 .card{background:#151e31;border:1px solid #2c3a55;border-radius:18px;padding:20px;margin:15px 0;box-shadow:0 16px 40px #0002}
 h2{font-size:19px;margin:0 0 10px}.muted{color:#aab8d3;line-height:1.8;font-size:14px}
 label{display:block;font-weight:700;margin:15px 0 7px}
-input[type=password],input[type=url]{width:100%;padding:13px;border:1px solid #46516a;border-radius:10px;background:#101624;color:#fff;font:inherit;direction:ltr;text-align:left}
+input[type=password]{width:100%;padding:13px;border:1px solid #46516a;border-radius:10px;background:#101624;color:#fff;font:inherit;direction:ltr;text-align:left}
+input[type=file]{width:100%;padding:13px;border:1px dashed #52627f;border-radius:10px;background:#101624;color:#dce8ff;font:inherit}
 .check{display:flex;gap:10px;align-items:flex-start;font-weight:500;line-height:1.7}.check input{margin-top:6px}
 button,.btn{display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:10px;background:#dce8ff;color:#14213b;padding:11px 16px;font:inherit;font-weight:800;text-decoration:none;cursor:pointer;margin-top:15px}
 button:disabled{opacity:.5;cursor:wait}.secondary{background:#283752;color:#e1eaff}
 .notice{border-right:4px solid #e6b95c;background:#292519;border-radius:12px;padding:13px 15px;color:#f2e3bf;line-height:1.8;margin:14px 0;font-size:13px}
 .status{white-space:pre-wrap;line-height:1.8;color:#d9e2f4;overflow-wrap:anywhere}.error{color:#ffb4b4}.ok{color:#a9e6c2}
 video{width:100%;max-height:70vh;background:#05070a;border-radius:12px;margin-top:14px}
-.small{font-size:12px;color:#899bb9;line-height:1.7}
-a{color:#bcd3ff}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
-footer{color:#7f91b1;font-size:12px;text-align:center;padding:22px 0}
-[hidden]{display:none!important}
+.small{font-size:12px;color:#899bb9;line-height:1.7}a{color:#bcd3ff}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+progress{width:100%;height:12px;margin-top:12px;accent-color:#a9e6c2}
+footer{color:#7f91b1;font-size:12px;text-align:center;padding:22px 0}[hidden]{display:none!important}
 </style>
+<script src="https://cdn.jsdelivr.net/npm/tus-js-client@4.3.1/dist/tus.min.js"></script>
 </head>
 <body>
 <main>
 <header class="top">
- <div class="brand"><div class="logo">✂</div><div><h1>AutoClips</h1><div class="sub">الصق رابط الفيديو، ابدأ المعالجة، وشاهد المعاينة هنا</div></div></div>
- <span class="pill">واجهة GitHub Pages</span>
+ <div class="brand"><div class="logo">✂</div><div><h1>AutoClips</h1><div class="sub">ارفع الفيديو من جهازك، عالجه سحابيًا، وشاهد المعاينة هنا</div></div></div>
+ <span class="pill">رفع خاص · معالجة سحابية</span>
 </header>
 
 <section class="card">
@@ -42,32 +43,33 @@ footer{color:#7f91b1;font-size:12px;text-align:center;padding:22px 0}
  <a class="btn secondary" href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">إنشاء مفتاح GitHub محدود</a>
  <label for="token">مفتاح GitHub المؤقت</label>
  <input id="token" type="password" autocomplete="off" placeholder="github_pat_..." aria-describedby="tokenHelp">
- <p id="tokenHelp" class="small">المفتاح يُستخدم داخل هذه الصفحة فقط، ويُمسح من خانة الإدخال عند بدء المهمة. لا نرسله إلى خادم AutoClips ولا نحفظه في Local Storage أو Notion أو GitHub.</p>
+ <p id="tokenHelp" class="small">المفتاح يُستخدم داخل هذه الصفحة فقط، ويُمسح من خانة الإدخال عند بدء العملية. لا يُحفظ في الموقع أو Local Storage أو Notion.</p>
 </section>
 
 <section class="card">
- <h2>2. رابط الفيديو</h2>
- <label for="sourceUrl">رابط ملف الفيديو المباشر</label>
- <input id="sourceUrl" type="url" inputmode="url" autocomplete="url" placeholder="https://media.example.org/video.mp4">
- <label class="check"><input id="rights" type="checkbox"><span>أؤكد أنني أملك الفيديو أو لدي إذن صريح باستخدامه وإعادة نشره.</span></label>
- <div class="notice">تنبيه خصوصية: المستودع عام. رابط المصدر ومدخلات تشغيل المهمة قد تكون ظاهرة في GitHub. استخدم فقط رابطًا عامًا غير سري لفيديو غير حساس. لا تستخدم روابط فيها كلمات مرور أو رموز مؤقتة.</div>
- <p class="small">المقبول حاليًا: HTTPS مباشر ينتهي بـ MP4 أو MOV أو MKV أو WEBM أو M4V، دون تحويلات أو query string. روابط YouTube وyoutu.be وgooglevideo غير مدعومة.</p>
- <button id="start">تنزيل ومعالجة الفيديو</button>
- <button id="clear" class="secondary" type="button">مسح المفتاح والبيانات</button>
+ <h2>2. رفع ملف الفيديو</h2>
+ <label for="videoFile">اختر ملف فيديو من جهازك</label>
+ <input id="videoFile" type="file" accept="video/mp4,video/quicktime,video/x-matroska,video/webm,video/x-m4v,.mp4,.mov,.mkv,.webm,.m4v">
+ <p id="fileInfo" class="small">الصيغ المدعومة: MP4 وMOV وMKV وWEBM وM4V. الحد الحالي 50 ميجابايت.</p>
+ <label class="check"><input id="rights" type="checkbox"><span>أؤكد أنني أملك الفيديو أو لدي إذن صريح باستخدامه وإعادة نشر المقطع الناتج.</span></label>
+ <div class="notice">الملف يُرفع إلى مساحة خاصة في Supabase، وليس إلى مستودع GitHub. GitHub يستقبل مسارًا عشوائيًا فقط، وليس رابط الملف أو رمز الرفع. عامل GitHub ينزّل المصدر مؤقتًا على مساحة تشغيل سحابية ثم يحذفه بعد المعالجة. المعاينة الناتجة على GitHub Pages عامة؛ لا ترفع فيديو حساسًا أو لا تريد نشر معاينته.</div>
+ <div id="uploadProgressWrap" hidden><progress id="uploadProgress" max="100" value="0"></progress><div id="progressText" class="small">0%</div></div>
+ <button id="start">رفع الفيديو وبدء المعالجة</button>
+ <button id="clear" class="secondary" type="button">مسح البيانات</button>
 </section>
 
 <section class="card" aria-live="polite">
  <h2>3. حالة المعالجة والمعاينة</h2>
- <div id="status" class="status">جاهز لاستقبال رابط فيديو.</div>
+ <div id="status" class="status">جاهز لاختيار فيديو.</div>
  <div id="runLink" class="small"></div>
  <video id="preview" controls playsinline preload="metadata" hidden></video>
  <div id="previewLink" class="row" hidden><a id="openPreview" target="_blank" rel="noopener noreferrer">فتح المعاينة في نافذة مستقلة</a></div>
 </section>
 <section class="card">
- <h2>طريقة التشغيل</h2>
- <p class="muted">الموقع يستخدم GitHub Actions كعامل مؤقت لمعالجة الفيديو، ثم يضع أحدث معاينة على نفس موقع GitHub Pages. لا توجد خدمة دائمة تعمل في الخلفية؛ المعالجة تبدأ فقط عندما تضغط الزر. كل معاينة جديدة تستبدل المعاينة السابقة.</p>
+ <h2>كيف يعمل النظام؟</h2>
+ <p class="muted">الرفع المجزأ يدعم استكمال النقل عند انقطاع الاتصال أثناء بقاء الصفحة مفتوحة. بعد اكتمال الرفع تبدأ GitHub Actions المعالجة عند الطلب. لا توجد خدمة دائمة تعمل في الخلفية، ولا يتم رفع الفيديو تلقائيًا إلى YouTube. كل معاينة جديدة تستبدل المعاينة السابقة.</p>
 </section>
-<footer>AutoClips · لا يتم نشر أي فيديو إلى YouTube من هذه الصفحة.</footer>
+<footer>AutoClips · المصدر خاص ومؤقت · المعاينة المنشورة عامة</footer>
 </main>
 <script>
 (() => {
@@ -75,68 +77,88 @@ const OWNER = "gliadormorapea1-rgb";
 const REPO = "AutoClips-Worker";
 const WORKFLOW = "process-video.yml";
 const API = "https://api.github.com";
+const SUPABASE_URL = "https://psmhgpkgjjmltswwlyvj.supabase.co";
+const SUPABASE_KEY = "sb_publishable_NdzcBlWDvNZyn2LJX4VFLQ_s3gK01cx";
+const UPLOAD_GATEWAY = SUPABASE_URL + "/functions/v1/autoclips-create-upload";
+const BUCKET = "autoclips-incoming";
+const MAX_BYTES = 50 * 1024 * 1024;
 const $ = id => document.getElementById(id);
 let busy = false;
-let previewObjectUrl = null;
 let currentRunUrl = "";
+let activeUpload = null;
+const MIME = {mp4:"video/mp4",mov:"video/quicktime",mkv:"video/x-matroska",webm:"video/webm",m4v:"video/x-m4v"};
 
-function status(message, kind="") {
-  $("status").textContent = message;
-  $("status").className = "status " + kind;
-}
-function headers(token) {
-  return {"Accept":"application/vnd.github+json","Authorization":"Bearer "+token,"X-GitHub-Api-Version":"2022-11-28"};
-}
+function status(message, kind="") { $("status").textContent=message; $("status").className="status "+kind; }
+function headers(token) { return {"Accept":"application/vnd.github+json","Authorization":"Bearer "+token,"X-GitHub-Api-Version":"2022-11-28"}; }
 async function api(path, token, options={}) {
-  const response = await fetch(API + path, {...options, headers:{...headers(token),...(options.headers||{})}});
-  if (!response.ok) {
-    let detail = "";
-    try { const data=await response.json(); detail=data.message || data.detail || ""; } catch {}
-    throw new Error(detail || ("GitHub API HTTP " + response.status));
-  }
-  if (response.status === 204) return null;
+  const response=await fetch(API+path,{...options,headers:{...headers(token),...(options.headers||{})}});
+  if(!response.ok){let detail="";try{const data=await response.json();detail=data.message||data.detail||"";}catch{}throw new Error(detail||("GitHub API HTTP "+response.status));}
+  if(response.status===204)return null;
   return response.json();
 }
-function validateUrl(value) {
-  let u;
-  try { u = new URL(value); } catch { throw new Error("الرابط غير صحيح."); }
-  if (u.protocol !== "https:" || u.username || u.password || u.search || u.hash || (u.port && u.port !== "443")) {
-    throw new Error("استخدم رابط HTTPS مباشرًا دون بيانات دخول أو query string أو تحويلات مخصصة.");
-  }
-  const host=u.hostname.toLowerCase();
-  const blocked=["youtube.com","youtu.be","googlevideo.com","youtube-nocookie.com"];
-  if (blocked.some(d=>host===d || host.endsWith("."+d))) {
-    throw new Error("روابط YouTube غير مدعومة. استخدم ملف المصدر الأصلي أو رابط تنزيل مباشرًا مصرحًا به.");
-  }
-  if (!/\.(mp4|mov|mkv|webm|m4v)$/i.test(u.pathname)) {
-    throw new Error("امتداد الرابط يجب أن يكون mp4 أو mov أو mkv أو webm أو m4v.");
-  }
-  return u.toString();
+function validateFile(file) {
+  if(!file)throw new Error("اختر ملف فيديو أولًا.");
+  if(file.size<1)throw new Error("الملف فارغ.");
+  if(file.size>MAX_BYTES)throw new Error("حجم الملف أكبر من 50 ميجابايت على الإعداد المجاني الحالي.");
+  const ext=(file.name.split(".").pop()||"").toLowerCase();
+  if(!MIME[ext])throw new Error("صيغة الملف غير مدعومة. استخدم MP4 أو MOV أو MKV أو WEBM أو M4V.");
+  return {ext,contentType:MIME[ext]};
 }
-const sleep = ms => new Promise(resolve=>setTimeout(resolve,ms));
+async function prepareUpload(token,file,meta) {
+  const response=await fetch(UPLOAD_GATEWAY,{
+    method:"POST",
+    headers:{"Authorization":"Bearer "+token,"apikey":SUPABASE_KEY,"Content-Type":"application/json"},
+    body:JSON.stringify({size:file.size,extension:meta.ext,contentType:meta.contentType})
+  });
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(data.error||("تعذر تجهيز الرفع (HTTP "+response.status+")."));
+  return data;
+}
+function uploadTus(file, signed) {
+  if(!window.tus?.Upload)throw new Error("تعذر تحميل مكتبة الرفع المجزأ. حدّث الصفحة وحاول مجددًا.");
+  return new Promise((resolve,reject)=>{
+    const upload=new tus.Upload(file,{
+      endpoint:"https://psmhgpkgjjmltswwlyvj.storage.supabase.co/storage/v1/upload/resumable",
+      headers:{"apikey":SUPABASE_KEY,"x-signature":signed.token},
+      metadata:{bucketName:BUCKET,objectName:signed.path,contentType:file.type||MIME[signed.path.split(".").pop()],cacheControl:"3600"},
+      chunkSize:6*1024*1024,
+      retryDelays:[0,3000,5000,10000,20000],
+      removeFingerprintOnSuccess:true,
+      uploadDataDuringCreation:true,
+      onError:error=>reject(new Error("تعذر رفع الملف: "+error.message)),
+      onProgress:(sent,total)=>{
+        const percent=Math.min(100,Math.round(sent/total*100));
+        $("uploadProgress").value=percent;$("progressText").textContent=percent+"% ("+Math.round(sent/1048576)+" من "+Math.ceil(total/1048576)+" ميجابايت)";
+      },
+      onSuccess:()=>resolve(signed.path)
+    });
+    activeUpload=upload;
+    upload.start();
+  });
+}
+const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function latestRunId(token) {
   const data=await api("/repos/"+OWNER+"/"+REPO+"/actions/workflows/"+WORKFLOW+"/runs?event=workflow_dispatch&branch=main&per_page=1",token);
-  return data.workflow_runs?.[0]?.id || 0;
+  return data.workflow_runs?.[0]?.id||0;
 }
-async function findNewRun(token, previousId, login) {
-  for (let i=0;i<36;i++) {
+async function findNewRun(token,previousId,login) {
+  for(let i=0;i<36;i++){
     const data=await api("/repos/"+OWNER+"/"+REPO+"/actions/workflows/"+WORKFLOW+"/runs?event=workflow_dispatch&branch=main&per_page=10",token);
-    const run=(data.workflow_runs||[]).find(r=>r.id>previousId && r.actor?.login===login);
-    if (run) return run;
+    const run=(data.workflow_runs||[]).find(r=>r.id>previousId&&r.actor?.login===login);
+    if(run)return run;
     await sleep(5000);
   }
-  throw new Error("تم إرسال الطلب، لكن GitHub لم يُظهر تشغيلًا جديدًا خلال 3 دقائق. افتح سجل Actions للتحقق.");
+  throw new Error("تم إرسال الطلب لكن GitHub لم يظهر تشغيلًا جديدًا خلال 3 دقائق. افتح سجل Actions للتحقق.");
 }
-async function waitForRun(token, run) {
+async function waitForRun(token,run) {
   const started=Date.now();
-  while (Date.now()-started < 46*60*1000) {
+  while(Date.now()-started<46*60*1000){
     const current=await api("/repos/"+OWNER+"/"+REPO+"/actions/runs/"+run.id,token);
-    const state=current.status==="completed" ? ("اكتملت المهمة: "+current.conclusion) : ("حالة المهمة: "+current.status);
-    status("رقم التشغيل: "+current.run_number+"\n"+state+"\nجارٍ تجهيز المعاينة...");
-    if (current.status==="completed") {
+    status("رقم التشغيل: "+current.run_number+"\n"+(current.status==="completed"?"اكتملت المهمة: "+current.conclusion:"حالة المهمة: "+current.status)+"\nجارٍ تجهيز المعاينة...");
+    if(current.status==="completed"){
       currentRunUrl=current.html_url;
       $("runLink").innerHTML='<a href="'+current.html_url+'" target="_blank" rel="noopener noreferrer">فتح سجل تشغيل GitHub</a>';
-      if (current.conclusion!=="success") throw new Error("فشلت المعالجة. افتح سجل GitHub لمعرفة الخطوة التي توقفت.");
+      if(current.conclusion!=="success")throw new Error("فشلت المعالجة. افتح سجل GitHub لمعرفة الخطوة التي توقفت.");
       return current;
     }
     await sleep(7000);
@@ -144,58 +166,58 @@ async function waitForRun(token, run) {
   throw new Error("المعالجة استغرقت أكثر من 46 دقيقة. يمكنك متابعة المهمة من سجل GitHub.");
 }
 async function showPreview(runId) {
-  const metaResponse=await fetch("./previews/latest.json?run="+runId,{cache:"no-store"});
-  if (!metaResponse.ok) throw new Error("اكتملت المعالجة، لكن ملف بيانات المعاينة لم يصل بعد.");
-  const meta=await metaResponse.json();
-  if (String(meta.run_id)!==String(runId)) throw new Error("تم استبدال المعاينة بمهمة أحدث. شغّل الطلب مرة أخرى لعرض أحدث نتيجة.");
+  const response=await fetch("./previews/latest.json?run="+runId,{cache:"no-store"});
+  if(!response.ok)throw new Error("اكتملت المعالجة لكن ملف بيانات المعاينة لم يصل بعد.");
+  const meta=await response.json();
+  if(String(meta.run_id)!==String(runId))throw new Error("تم استبدال المعاينة بمهمة أحدث. شغّل الطلب مرة أخرى.");
   const src="./previews/latest.mp4?run="+runId;
-  const video=$("preview");
-  if (previewObjectUrl) URL.revokeObjectURL(previewObjectUrl);
-  video.src=src;
-  video.hidden=false;
-  $("openPreview").href=src;
-  $("previewLink").hidden=false;
-  status("المعاينة جاهزة. شاهد الفيديو هنا وراجع الترجمة قبل أي استخدام.", "ok");
+  $("preview").src=src;$("preview").hidden=false;$("openPreview").href=src;$("previewLink").hidden=false;
+  status("المعاينة جاهزة. شاهد الفيديو هنا؛ تذكّر أن رابط المعاينة عام.","ok");
 }
-$("start").addEventListener("click", async () => {
-  if (busy) return;
+$("videoFile").addEventListener("change",()=>{
+  const file=$("videoFile").files?.[0];
+  if(!file){$("fileInfo").textContent="لم يتم اختيار ملف.";return;}
+  try{validateFile(file);$("fileInfo").textContent=file.name+" · "+(file.size/1048576).toFixed(1)+" ميجابايت · صالح للرفع.";}
+  catch(e){$("fileInfo").textContent=e.message;}
+});
+$("start").addEventListener("click",async()=>{
+  if(busy)return;
   let token=$("token").value.trim();
-  const url=$("sourceUrl").value.trim();
-  if (!token) { status("أدخل مفتاح GitHub المحدود أولًا.","error"); return; }
-  if (!$("rights").checked) { status("أكد امتلاك الحقوق أو وجود إذن صريح قبل المعالجة.","error"); return; }
-  let safeUrl;
-  try { safeUrl=validateUrl(url); } catch(e) { status(e.message,"error"); return; }
-  busy=true; $("start").disabled=true; $("preview").hidden=true; $("previewLink").hidden=true; $("runLink").textContent="";
-  $("token").value="";
-  try {
-    status("جارٍ التحقق من صلاحية GitHub...");
+  const file=$("videoFile").files?.[0];
+  if(!token){status("أدخل مفتاح GitHub المحدود أولًا.","error");return;}
+  if(!$("rights").checked){status("أكد امتلاك الحقوق أو وجود إذن صريح قبل المعالجة.","error");return;}
+  let meta;try{meta=validateFile(file);}catch(e){status(e.message,"error");return;}
+  busy=true;$("start").disabled=true;$("preview").hidden=true;$("previewLink").hidden=true;$("runLink").textContent="";
+  $("uploadProgressWrap").hidden=false;$("uploadProgress").value=0;$("token").value="";
+  try{
+    status("جارٍ التحقق من GitHub...");
     const me=await api("/user",token);
     const before=await latestRunId(token);
-    status("تم الاتصال بحساب GitHub: "+me.login+"\nجارٍ إرسال طلب التنزيل والمعالجة...");
+    status("تم التحقق من حساب GitHub: "+me.login+"\nجارٍ تجهيز مساحة رفع خاصة...");
+    const signed=await prepareUpload(token,file,meta);
+    status("بدأ رفع الفيديو إلى التخزين الخاص. يمكنك ترك الصفحة مفتوحة حتى يكتمل الرفع.");
+    const objectPath=await uploadTus(file,signed);
+    $("uploadProgress").value=100;$("progressText").textContent="اكتمل رفع المصدر إلى التخزين الخاص.";
+    status("اكتمل الرفع الخاص. جارٍ إرسال مسار الملف إلى GitHub Actions...");
     await api("/repos/"+OWNER+"/"+REPO+"/actions/workflows/"+WORKFLOW+"/dispatches",token,{
-      method:"POST",
-      headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({ref:"main",inputs:{source_url:safeUrl,rights_confirmed:"true"}})
+      method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({ref:"main",inputs:{object_path:objectPath,rights_confirmed:"true"}})
     });
-    status("تم إرسال الطلب. جارٍ انتظار عامل المعالجة...");
+    status("تم إرسال طلب المعالجة. جارٍ انتظار عامل GitHub...");
     const run=await findNewRun(token,before,me.login);
     currentRunUrl=run.html_url;
     $("runLink").innerHTML='<a href="'+run.html_url+'" target="_blank" rel="noopener noreferrer">فتح سجل تشغيل GitHub</a>';
-    status("بدأت المعالجة. لا تغلق الصفحة إذا أردت متابعة النتيجة هنا.");
     const finished=await waitForRun(token,run);
     await showPreview(finished.id);
-  } catch(e) {
-    status("تعذر إكمال الطلب: "+e.message+(currentRunUrl?"\nيمكنك متابعة سجل المهمة من الرابط أسفل الحالة.":""),"error");
-  } finally {
-    token="";
-    busy=false; $("start").disabled=false;
-  }
+  }catch(e){status("تعذر إكمال الطلب: "+e.message+(currentRunUrl?"\nيمكنك متابعة سجل المهمة من الرابط أسفل الحالة.":""),"error");}
+  finally{token="";activeUpload=null;busy=false;$("start").disabled=false;}
 });
 $("clear").addEventListener("click",()=>{
-  $("token").value=""; $("sourceUrl").value=""; $("rights").checked=false;
-  $("preview").pause(); $("preview").removeAttribute("src"); $("preview").load(); $("preview").hidden=true;
-  $("previewLink").hidden=true; $("runLink").textContent=""; $("sourceUrl").focus();
-  if (previewObjectUrl) { URL.revokeObjectURL(previewObjectUrl); previewObjectUrl=null; }
+  if(activeUpload){try{activeUpload.abort(true);}catch{}}
+  $("token").value="";$("videoFile").value="";$("rights").checked=false;
+  $("preview").pause();$("preview").removeAttribute("src");$("preview").load();$("preview").hidden=true;
+  $("previewLink").hidden=true;$("runLink").textContent="";$("uploadProgressWrap").hidden=true;
+  $("fileInfo").textContent="الصيغ المدعومة: MP4 وMOV وMKV وWEBM وM4V. الحد الحالي 50 ميجابايت.";
   status("تم مسح بيانات الصفحة.");
 });
 })();
