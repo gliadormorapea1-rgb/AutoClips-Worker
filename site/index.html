@@ -120,15 +120,18 @@ async function uploadPrivateGitBlob(token, file, meta) {
     headers: {"Content-Type":"application/json"},
     body: JSON.stringify({content:encoded,encoding:"base64"})
   });
+  // Build every temporary upload commit on the initialized main branch.
+  const baseRef = await api("/repos/" + OWNER + "/" + UPLOADS_REPO + "/git/ref/heads/main", token);
+  const baseCommit = await api("/repos/" + OWNER + "/" + UPLOADS_REPO + "/git/commits/" + baseRef.object.sha, token);
   const tree = await api("/repos/" + OWNER + "/" + UPLOADS_REPO + "/git/trees", token, {
     method: "POST",
     headers: {"Content-Type":"application/json"},
-    body: JSON.stringify({tree:[{path:fileName,mode:"100644",type:"blob",sha:blob.sha}]})
+    body: JSON.stringify({base_tree:baseCommit.tree.sha,tree:[{path:fileName,mode:"100644",type:"blob",sha:blob.sha}]})
   });
   const commit = await api("/repos/" + OWNER + "/" + UPLOADS_REPO + "/git/commits", token, {
     method: "POST",
     headers: {"Content-Type":"application/json"},
-    body: JSON.stringify({message:"Temporary AutoClips source upload",tree:tree.sha,parents:[]})
+    body: JSON.stringify({message:"Temporary AutoClips source upload",tree:tree.sha,parents:[baseRef.object.sha]})
   });
   activeUploadRef = branch;
   await api("/repos/" + OWNER + "/" + UPLOADS_REPO + "/git/refs", token, {
