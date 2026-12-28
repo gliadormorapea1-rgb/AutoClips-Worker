@@ -1,11 +1,11 @@
-name: Process one authorized video from AutoClips site
+name: Process one authorized uploaded video from AutoClips
 run-name: AutoClips preview #${{ github.run_number }}
 
 on:
   workflow_dispatch:
     inputs:
-      source_url:
-        description: "Direct public HTTPS video-file URL; no YouTube page, query string, or signed/private link"
+      object_path:
+        description: "Opaque path of a private uploaded object; never a URL or token"
         required: true
         type: string
       rights_confirmed:
@@ -24,8 +24,12 @@ jobs:
   process:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    env:
+      SUPABASE_URL: https://psmhgpkgjjmltswwlyvj.supabase.co
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      OBJECT_PATH: ${{ inputs.object_path }}
     steps:
-      - name: Confirm rights and explain public-run visibility
+      - name: Validate request and required secret
         env:
           RIGHTS_CONFIRMED: ${{ inputs.rights_confirmed }}
         run: |
@@ -33,9 +37,19 @@ jobs:
             echo "Rights confirmation is required."
             exit 1
           fi
-          echo "This is a public repository. Workflow inputs, logs, and the latest preview may be visible to repository visitors."
-          echo "Use only non-sensitive public source media and a direct HTTPS video-file URL."
-          echo "YouTube watch URLs are not supported. No YouTube publishing happens in this workflow."
+          if [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then
+            echo "::error::Missing repository secret SUPABASE_SERVICE_ROLE_KEY."
+            exit 1
+          fi
+          python - <<'PY'
+          import os, re, sys
+          value = os.environ.get("OBJECT_PATH", "")
+          pattern = r"^incoming/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/source\.(mp4|mov|mkv|webm|m4v)$"
+          if not re.fullmatch(pattern, value, re.I):
+              print("Invalid private object path.")
+              sys.exit(1)
+          PY
+          echo "Private source path validated. The repository input contains no signed URL or upload token."
 
       - name: Check out worker and site
         uses: actions/checkout@v4
@@ -57,11 +71,9 @@ jobs:
       - name: Install worker dependencies
         run: python -m pip install --disable-pip-version-check -r requirements.txt
 
-      - name: Download public direct video file
-        env:
-          SOURCE_URL: ${{ inputs.source_url }}
+      - name: Download private source from Supabase
         run: |
-          python -m autoclips_worker.download_source "$SOURCE_URL" --output-dir input --max-mb 200
+          python -m autoclips_worker.download_supabase_source --output-dir input
 
       - name: Create Arabic vertical preview
         run: |
@@ -73,6 +85,28 @@ jobs:
           mkdir -p site/previews
           cp output/*.mp4 site/previews/latest.mp4
           printf '{"run_id":"%s","run_number":"%s"}\n' "$GITHUB_RUN_ID" "$GITHUB_RUN_NUMBER" > site/previews/latest.json
+
+      - name: Delete temporary private source
+        if: always()
+        continue-on-error: true
+        run: |
+          python - <<'PY'
+          import os, re, requests, sys
+          path = os.environ.get("OBJECT_PATH", "")
+          if not re.fullmatch(r"incoming/[0-9a-f-]{36}/source\.(mp4|mov|mkv|webm|m4v)", path, re.I):
+              print("Skipping cleanup: object path did not pass validation.")
+              sys.exit(0)
+          key = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "")
+          if not key:
+              print("Cleanup skipped because the repository secret is missing.")
+              sys.exit(0)
+          url = os.environ["SUPABASE_URL"] + "/storage/v1/object/autoclips-incoming/" + path
+          response = requests.delete(url, headers={"apikey": key, "Authorization": "Bearer " + key}, timeout=30)
+          if response.status_code not in (200, 204, 404):
+              print("Source cleanup returned HTTP", response.status_code, response.text[:300])
+              sys.exit(1)
+          print("Temporary source cleanup completed.")
+          PY
 
       - name: Upload prepared Pages site
         uses: actions/upload-artifact@v4
