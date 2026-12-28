@@ -120,6 +120,7 @@ function uploadTus(file, signed) {
     const upload=new tus.Upload(file,{
       endpoint:"https://psmhgpkgjjmltswwlyvj.storage.supabase.co/storage/v1/upload/resumable",
       headers:{"apikey":SUPABASE_KEY,"x-signature":signed.token},
+      onBeforeRequest:request=>request.setHeader("x-signature",signed.token),
       metadata:{bucketName:BUCKET,objectName:signed.path,contentType:file.type||MIME[signed.path.split(".").pop()],cacheControl:"3600"},
       chunkSize:6*1024*1024,
       retryDelays:[0,3000,5000,10000,20000],
