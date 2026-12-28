@@ -28,7 +28,6 @@ video{width:100%;max-height:70vh;background:#05070a;border-radius:12px;margin-to
 progress{width:100%;height:12px;margin-top:12px;accent-color:#a9e6c2}
 footer{color:#7f91b1;font-size:12px;text-align:center;padding:22px 0}[hidden]{display:none!important}
 </style>
-<script src="https://cdn.jsdelivr.net/npm/tus-js-client@4.3.1/dist/tus.min.js"></script>
 </head>
 <body>
 <main>
@@ -39,11 +38,11 @@ footer{color:#7f91b1;font-size:12px;text-align:center;padding:22px 0}[hidden]{di
 
 <section class="card">
  <h2>1. ربط GitHub لتشغيل المعالجة</h2>
- <p class="muted">يحتاج الموقع تصريحًا محدودًا لتشغيل مهمة GitHub Actions ومتابعتها. أنشئ Fine-grained token لهذا المستودع فقط، بصلاحية Actions: Read and write. لا تمنحه صلاحيات أخرى.</p>
+ <p class="muted">يحتاج الموقع مفتاح GitHub محدودًا على مستودعين محددين: صلاحية Actions: Read and write في AutoClips-Worker، وصلاحية Contents: Read and write في AutoClips-Private-Uploads. لا تمنح المفتاح أي صلاحيات إضافية.</p>
  <a class="btn secondary" href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">إنشاء مفتاح GitHub محدود</a>
  <label for="token">مفتاح GitHub المؤقت</label>
  <input id="token" type="password" autocomplete="off" placeholder="github_pat_..." aria-describedby="tokenHelp">
- <p id="tokenHelp" class="small">المفتاح يُستخدم داخل هذه الصفحة فقط، ويُرسل عبر HTTPS إلى بوابة Supabase للتحقق من حسابك وصلاحية المستودع، ثم يُمسح من خانة الإدخال. لا يُحفظ في الموقع أو Local Storage أو Notion.</p>
+ <p id="tokenHelp" class="small">المفتاح يُستخدم داخل هذه الصفحة فقط للرفع وتشغيل GitHub Actions ومتابعتها، ثم يُمسح من خانة الإدخال. يجب أن تحفظ نفس المفتاح يدويًا في سر GitHub باسم PRIVATE_UPLOADS_TOKEN. لا يُحفظ في الموقع أو Local Storage أو Notion.</p>
 </section>
 
 <section class="card">
@@ -52,7 +51,7 @@ footer{color:#7f91b1;font-size:12px;text-align:center;padding:22px 0}[hidden]{di
  <input id="videoFile" type="file" accept="video/mp4,video/quicktime,video/x-matroska,video/webm,video/x-m4v,.mp4,.mov,.mkv,.webm,.m4v">
  <p id="fileInfo" class="small">الصيغ المدعومة: MP4 وMOV وMKV وWEBM وM4V. الحد الحالي 50 ميجابايت.</p>
  <label class="check"><input id="rights" type="checkbox"><span>أؤكد أنني أملك الفيديو أو لدي إذن صريح باستخدامه وإعادة نشر المقطع الناتج.</span></label>
- <div class="notice">الملف يُرفع إلى مساحة خاصة في Supabase، وليس إلى مستودع GitHub. GitHub يستقبل مسارًا عشوائيًا فقط، وليس رابط الملف أو رمز الرفع. عامل GitHub ينزّل المصدر مؤقتًا على مساحة تشغيل سحابية ثم يحذفه بعد المعالجة. المعاينة الناتجة على GitHub Pages عامة؛ لا ترفع فيديو حساسًا أو لا تريد نشر معاينته.</div>
+ <div class="notice">الملف يُرفع إلى مستودع GitHub خاص منفصل عن كود الموقع، داخل فرع مؤقت لا يظهر في المستودع العام. عامل GitHub يعالج نسخة مؤقتة على مساحة التشغيل السحابية ثم يحذف الفرع المؤقت. المعاينة الناتجة على GitHub Pages عامة؛ لا ترفع فيديو حساسًا أو لا تريد نشر معاينته.</div>
  <div id="uploadProgressWrap" hidden><progress id="uploadProgress" max="100" value="0"></progress><div id="progressText" class="small">0%</div></div>
  <button id="start">رفع الفيديو وبدء المعالجة</button>
  <button id="clear" class="secondary" type="button">مسح البيانات</button>
@@ -67,7 +66,7 @@ footer{color:#7f91b1;font-size:12px;text-align:center;padding:22px 0}[hidden]{di
 </section>
 <section class="card">
  <h2>كيف يعمل النظام؟</h2>
- <p class="muted">الرفع المجزأ يدعم استكمال النقل عند انقطاع الاتصال أثناء بقاء الصفحة مفتوحة. بعد اكتمال الرفع تبدأ GitHub Actions المعالجة عند الطلب. لا توجد خدمة دائمة تعمل في الخلفية، ولا يتم رفع الفيديو تلقائيًا إلى YouTube. كل معاينة جديدة تستبدل المعاينة السابقة.</p>
+ <p class="muted">يُحفظ المصدر مؤقتًا في مستودع خاص، وتعمل المعالجة على GitHub Actions دون تنزيل الفيديو إلى جهازك. بعد انتهاء المهمة يُحذف الفرع المؤقت الذي يحتوي المصدر. لا توجد خدمة دائمة تعمل في الخلفية، ولا يتم رفع الفيديو تلقائيًا إلى YouTube. كل معاينة جديدة تستبدل المعاينة السابقة.</p>
 </section>
 <footer>AutoClips · المصدر خاص ومؤقت · المعاينة المنشورة عامة</footer>
 </main>
@@ -77,15 +76,12 @@ const OWNER = "gliadormorapea1-rgb";
 const REPO = "AutoClips-Worker";
 const WORKFLOW = "process-video.yml";
 const API = "https://api.github.com";
-const SUPABASE_URL = "https://psmhgpkgjjmltswwlyvj.supabase.co";
-const SUPABASE_KEY = "sb_publishable_NdzcBlWDvNZyn2LJX4VFLQ_s3gK01cx";
-const UPLOAD_GATEWAY = SUPABASE_URL + "/functions/v1/autoclips-create-upload";
-const BUCKET = "autoclips-incoming";
+const UPLOADS_REPO = "AutoClips-Private-Uploads";
 const MAX_BYTES = 50 * 1024 * 1024;
 const $ = id => document.getElementById(id);
 let busy = false;
 let currentRunUrl = "";
-let activeUpload = null;
+let activeUploadRef = "";
 const MIME = {mp4:"video/mp4",mov:"video/quicktime",mkv:"video/x-matroska",webm:"video/webm",m4v:"video/x-m4v"};
 
 function status(message, kind="") { $("status").textContent=message; $("status").className="status "+kind; }
@@ -104,38 +100,43 @@ function validateFile(file) {
   if(!MIME[ext])throw new Error("صيغة الملف غير مدعومة. استخدم MP4 أو MOV أو MKV أو WEBM أو M4V.");
   return {ext,contentType:MIME[ext]};
 }
-async function prepareUpload(token,file,meta) {
-  const response=await fetch(UPLOAD_GATEWAY,{
-    method:"POST",
-    headers:{"Authorization":"Bearer "+token,"apikey":SUPABASE_KEY,"Content-Type":"application/json"},
-    body:JSON.stringify({size:file.size,extension:meta.ext,contentType:meta.contentType})
-  });
-  const data=await response.json().catch(()=>({}));
-  if(!response.ok)throw new Error(data.error||("تعذر تجهيز الرفع (HTTP "+response.status+")."));
-  return data;
+function bufferToBase64(buffer) {
+  const bytes = new Uint8Array(buffer);
+  let binary = "";
+  const chunkSize = 0x6000;
+  for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(offset, Math.min(offset + chunkSize, bytes.length)));
+  }
+  return btoa(binary);
 }
-function uploadTus(file, signed) {
-  if(!window.tus?.Upload)throw new Error("تعذر تحميل مكتبة الرفع المجزأ. حدّث الصفحة وحاول مجددًا.");
-  return new Promise((resolve,reject)=>{
-    const upload=new tus.Upload(file,{
-      endpoint:"https://psmhgpkgjjmltswwlyvj.storage.supabase.co/storage/v1/upload/resumable",
-      headers:{"apikey":SUPABASE_KEY,"x-signature":signed.token},
-      onBeforeRequest:request=>request.setHeader("x-signature",signed.token),
-      metadata:{bucketName:BUCKET,objectName:signed.path,contentType:file.type||MIME[signed.path.split(".").pop()],cacheControl:"3600"},
-      chunkSize:6*1024*1024,
-      retryDelays:[0,3000,5000,10000,20000],
-      removeFingerprintOnSuccess:true,
-      uploadDataDuringCreation:true,
-      onError:error=>reject(new Error("تعذر رفع الملف: "+error.message)),
-      onProgress:(sent,total)=>{
-        const percent=Math.min(100,Math.round(sent/total*100));
-        $("uploadProgress").value=percent;$("progressText").textContent=percent+"% ("+Math.round(sent/1048576)+" من "+Math.ceil(total/1048576)+" ميجابايت)";
-      },
-      onSuccess:()=>resolve(signed.path)
-    });
-    activeUpload=upload;
-    upload.start();
+async function uploadPrivateGitBlob(token, file, meta) {
+  const uuid = crypto.randomUUID();
+  const fileName = "autoclips-" + uuid + "." + meta.ext;
+  const branch = "autoclips-upload-" + uuid;
+  status("جارٍ تجهيز الملف ورفعه إلى المستودع الخاص. قد يستغرق ذلك بعض الوقت...");
+  const encoded = bufferToBase64(await file.arrayBuffer());
+  const blob = await api("/repos/" + OWNER + "/" + UPLOADS_REPO + "/git/blobs", token, {
+    method: "POST",
+    headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({content:encoded,encoding:"base64"})
   });
+  const tree = await api("/repos/" + OWNER + "/" + UPLOADS_REPO + "/git/trees", token, {
+    method: "POST",
+    headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({tree:[{path:fileName,mode:"100644",type:"blob",sha:blob.sha}]})
+  });
+  const commit = await api("/repos/" + OWNER + "/" + UPLOADS_REPO + "/git/commits", token, {
+    method: "POST",
+    headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({message:"Temporary AutoClips source upload",tree:tree.sha,parents:[]})
+  });
+  activeUploadRef = branch;
+  await api("/repos/" + OWNER + "/" + UPLOADS_REPO + "/git/refs", token, {
+    method: "POST",
+    headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({ref:"refs/heads/"+branch,sha:commit.sha})
+  });
+  return {branch,blobSha:blob.sha,fileName};
 }
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function latestRunId(token) {
@@ -189,32 +190,38 @@ $("start").addEventListener("click",async()=>{
   if(!$("rights").checked){status("أكد امتلاك الحقوق أو وجود إذن صريح قبل المعالجة.","error");return;}
   let meta;try{meta=validateFile(file);}catch(e){status(e.message,"error");return;}
   busy=true;$("start").disabled=true;$("preview").hidden=true;$("previewLink").hidden=true;$("runLink").textContent="";
-  $("uploadProgressWrap").hidden=false;$("uploadProgress").value=0;$("token").value="";
+  $("uploadProgressWrap").hidden=false;$("uploadProgress").removeAttribute("value");$("progressText").textContent="جارٍ رفع الملف إلى المستودع الخاص...";$("token").value="";
+  activeUploadRef="";
+  let dispatchAccepted=false;
   try{
     status("جارٍ التحقق من GitHub...");
     const me=await api("/user",token);
     const before=await latestRunId(token);
-    status("تم التحقق من حساب GitHub: "+me.login+"\nجارٍ تجهيز مساحة رفع خاصة...");
-    const signed=await prepareUpload(token,file,meta);
-    status("بدأ رفع الفيديو إلى التخزين الخاص. يمكنك ترك الصفحة مفتوحة حتى يكتمل الرفع.");
-    const objectPath=await uploadTus(file,signed);
-    $("uploadProgress").value=100;$("progressText").textContent="اكتمل رفع المصدر إلى التخزين الخاص.";
-    status("اكتمل الرفع الخاص. جارٍ إرسال مسار الملف إلى GitHub Actions...");
+    status("تم التحقق من حساب GitHub: "+me.login+"\\nجارٍ إنشاء نسخة خاصة ومؤقتة من الفيديو...");
+    const uploaded=await uploadPrivateGitBlob(token,file,meta);
+    $("uploadProgress").value=100;$("progressText").textContent="اكتمل رفع المصدر الخاص.";
+    status("اكتمل رفع المصدر إلى المستودع الخاص. جارٍ إرسال طلب المعالجة...");
     await api("/repos/"+OWNER+"/"+REPO+"/actions/workflows/"+WORKFLOW+"/dispatches",token,{
       method:"POST",headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({ref:"main",inputs:{object_path:objectPath,rights_confirmed:"true"}})
+      body:JSON.stringify({ref:"main",inputs:{source_ref:uploaded.branch,blob_sha:uploaded.blobSha,file_name:uploaded.fileName,rights_confirmed:"true"}})
     });
+    dispatchAccepted=true;
     status("تم إرسال طلب المعالجة. جارٍ انتظار عامل GitHub...");
     const run=await findNewRun(token,before,me.login);
     currentRunUrl=run.html_url;
     $("runLink").innerHTML='<a href="'+run.html_url+'" target="_blank" rel="noopener noreferrer">فتح سجل تشغيل GitHub</a>';
     const finished=await waitForRun(token,run);
     await showPreview(finished.id);
-  }catch(e){status("تعذر إكمال الطلب: "+e.message+(currentRunUrl?"\nيمكنك متابعة سجل المهمة من الرابط أسفل الحالة.":""),"error");}
-  finally{token="";activeUpload=null;busy=false;$("start").disabled=false;}
+    activeUploadRef="";
+  }catch(e){
+    if(activeUploadRef&&!dispatchAccepted){
+      try{await api("/repos/"+OWNER+"/"+UPLOADS_REPO+"/git/refs/heads/"+activeUploadRef,token,{method:"DELETE"});activeUploadRef="";}catch{}
+    }
+    status("تعذر إكمال الطلب: "+e.message+(currentRunUrl?"\\nيمكنك متابعة سجل المهمة من الرابط أسفل الحالة.":""),"error");
+  }
+  finally{token="";busy=false;$("start").disabled=false;}
 });
 $("clear").addEventListener("click",()=>{
-  if(activeUpload){try{activeUpload.abort(true);}catch{}}
   $("token").value="";$("videoFile").value="";$("rights").checked=false;
   $("preview").pause();$("preview").removeAttribute("src");$("preview").load();$("preview").hidden=true;
   $("previewLink").hidden=true;$("runLink").textContent="";$("uploadProgressWrap").hidden=true;
