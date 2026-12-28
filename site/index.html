@@ -4,54 +4,201 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#101827">
-<meta name="description" content="AutoClips — لوحة متابعة مشروع تجهيز معاينات الفيديو القصيرة.">
+<meta name="description" content="AutoClips — أرسل رابط فيديو مصرحًا به، عالجه، وشاهد المعاينة هنا.">
 <title>AutoClips — مركز التحكم</title>
 <style>
 :root{color-scheme:dark;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:#0b1020;color:#edf2ff}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 85% -10%,#263c65 0,transparent 45%),#0b1020;min-height:100vh;padding:28px 16px}
-main{max-width:980px;margin:auto}.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:10px 0 24px}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 85% -10%,#263c65 0,transparent 45%),#0b1020;min-height:100vh;padding:26px 16px}
+main{max-width:850px;margin:auto}.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:10px 0 24px}
 .brand{display:flex;align-items:center;gap:12px}.logo{width:48px;height:48px;border-radius:15px;background:#dce8ff;color:#14213b;display:grid;place-items:center;font-size:25px}
 h1{font-size:clamp(25px,5vw,38px);margin:0}.sub{color:#aab8d3;line-height:1.8;margin:8px 0 0}
 .pill{border:1px solid #42516d;border-radius:999px;padding:7px 12px;color:#cbd8f0;font-size:13px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin:18px 0}
-.card{background:#151e31;border:1px solid #2c3a55;border-radius:18px;padding:20px;box-shadow:0 16px 40px #0002}
-.card h2{font-size:18px;margin:0 0 8px}.card p{color:#aab8d3;line-height:1.75;margin:0 0 15px;font-size:14px}
-a.btn{display:inline-flex;text-decoration:none;background:#dce8ff;color:#14213b;padding:10px 14px;border-radius:10px;font-weight:750;font-size:14px}
-a.link{color:#bcd3ff;text-decoration:none}a.link:hover{text-decoration:underline}
-.notice{border-right:4px solid #e6b95c;background:#292519;border-radius:12px;padding:15px 17px;color:#f2e3bf;line-height:1.8;margin:16px 0}
-.steps{counter-reset:s;list-style:none;padding:0;margin:0}.steps li{counter-increment:s;padding:12px 42px 12px 0;position:relative;border-bottom:1px solid #2b3851;color:#d5def0;line-height:1.75}.steps li:before{content:counter(s);position:absolute;right:0;top:12px;width:28px;height:28px;border-radius:9px;background:#263a5d;display:grid;place-items:center;font-weight:800}
-footer{color:#7f91b1;font-size:12px;text-align:center;padding:24px 0}
+.card{background:#151e31;border:1px solid #2c3a55;border-radius:18px;padding:20px;margin:15px 0;box-shadow:0 16px 40px #0002}
+h2{font-size:19px;margin:0 0 10px}.muted{color:#aab8d3;line-height:1.8;font-size:14px}
+label{display:block;font-weight:700;margin:15px 0 7px}
+input[type=password],input[type=url]{width:100%;padding:13px;border:1px solid #46516a;border-radius:10px;background:#101624;color:#fff;font:inherit;direction:ltr;text-align:left}
+.check{display:flex;gap:10px;align-items:flex-start;font-weight:500;line-height:1.7}.check input{margin-top:6px}
+button,.btn{display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:10px;background:#dce8ff;color:#14213b;padding:11px 16px;font:inherit;font-weight:800;text-decoration:none;cursor:pointer;margin-top:15px}
+button:disabled{opacity:.5;cursor:wait}.secondary{background:#283752;color:#e1eaff}
+.notice{border-right:4px solid #e6b95c;background:#292519;border-radius:12px;padding:13px 15px;color:#f2e3bf;line-height:1.8;margin:14px 0;font-size:13px}
+.status{white-space:pre-wrap;line-height:1.8;color:#d9e2f4;overflow-wrap:anywhere}.error{color:#ffb4b4}.ok{color:#a9e6c2}
+video{width:100%;max-height:70vh;background:#05070a;border-radius:12px;margin-top:14px}
+.small{font-size:12px;color:#899bb9;line-height:1.7}
+a{color:#bcd3ff}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+footer{color:#7f91b1;font-size:12px;text-align:center;padding:22px 0}
+[hidden]{display:none!important}
 </style>
 </head>
 <body>
 <main>
 <header class="top">
- <div class="brand"><div class="logo">✂</div><div><h1>AutoClips</h1><div class="sub">مركز التحكم ومتابعة تجهيز المقاطع القصيرة</div></div></div>
- <span class="pill">✓ الواجهة منشورة على GitHub Pages</span>
+ <div class="brand"><div class="logo">✂</div><div><h1>AutoClips</h1><div class="sub">الصق رابط الفيديو، ابدأ المعالجة، وشاهد المعاينة هنا</div></div></div>
+ <span class="pill">واجهة GitHub Pages</span>
 </header>
+
 <section class="card">
- <h2>حالة المشروع</h2>
- <p>تم نشر لوحة التحكم بنجاح على GitHub Pages. هذه خطوة نشر الواجهة فقط؛ محرك FFmpeg وWhisper لم يُنشر كخدمة تشغيل مستمرة بعد، ولم يتم اختبار معالجة فيديو حقيقي من خلال الموقع.</p>
- <div class="notice">الحالة الحالية: الواجهة منشورة ✓ · اختبارات المحرك البرمجية ناجحة ✓ · استقبال فيديو ومعالجته من الموقع غير مفعّل بعد · ربط Notion وGoogle OAuth على خادم حي غير مفعّل بعد. لا ترفع ملفات الفيديو أو مفاتيح Google أو Notion إلى هذه الصفحة أو المستودع العام.</div>
+ <h2>1. ربط GitHub لتشغيل المعالجة</h2>
+ <p class="muted">يحتاج الموقع تصريحًا محدودًا لتشغيل مهمة GitHub Actions ومتابعتها. أنشئ Fine-grained token لهذا المستودع فقط، بصلاحية Actions: Read and write. لا تمنحه صلاحيات أخرى.</p>
+ <a class="btn secondary" href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">إنشاء مفتاح GitHub محدود</a>
+ <label for="token">مفتاح GitHub المؤقت</label>
+ <input id="token" type="password" autocomplete="off" placeholder="github_pat_..." aria-describedby="tokenHelp">
+ <p id="tokenHelp" class="small">المفتاح يُستخدم داخل هذه الصفحة فقط، ويُمسح من خانة الإدخال عند بدء المهمة. لا نرسله إلى خادم AutoClips ولا نحفظه في Local Storage أو Notion أو GitHub.</p>
 </section>
-<section class="grid">
- <article class="card"><h2>📦 مستودع المشروع</h2><p>الكود، إعدادات المحرك، الاختبارات، وتعليمات التشغيل.</p><a class="btn" href="https://github.com/gliadormorapea1-rgb/AutoClips-Worker">فتح المستودع</a></article>
- <article class="card"><h2>⚙️ تشغيلات GitHub Actions</h2><p>متابعة اختبارات الكود وسجل نشر لوحة التحكم.</p><a class="btn" href="https://github.com/gliadormorapea1-rgb/AutoClips-Worker/actions">فتح سجل التشغيلات</a></article>
- <article class="card"><h2>🎞️ معالجة فيديو تجريبية</h2><p>تشغيل يدوي لمعالجة ملف عام برابط HTTPS مباشر، ثم تنزيل معاينة MP4 مؤقتة. لا يدعم رابط YouTube العادي أو الروابط الخاصة والموقعة.</p><div class="notice">المستودع عام: قد تكون مدخلات التشغيل والسجلات والمعاينات مرئية للآخرين. استخدم فقط فيديو عامًا غير حساس.</div><a class="btn" href="https://github.com/gliadormorapea1-rgb/AutoClips-Worker/actions/workflows/process-video.yml">فتح تشغيل المعالجة</a></article>
- <article class="card"><h2>🗂️ طلبات الفيديو في Notion</h2><p>إدارة قائمة الطلبات، حالة المراجعة، والموافقة الصريحة على النشر.</p><a class="btn" href="https://app.notion.com/p/443a60dcac2281f7b8fbcff4fad4ebab">فتح قائمة الطلبات</a></article>
- <article class="card"><h2>📋 مركز التحكم في Notion</h2><p>القرارات، تقدم المشروع، وروابط الاختبارات.</p><a class="btn" href="https://app.notion.com/p/443a60dcac2281a5b883c72a735bcf0c">فتح مركز التحكم</a></article>
+
+<section class="card">
+ <h2>2. رابط الفيديو</h2>
+ <label for="sourceUrl">رابط ملف الفيديو المباشر</label>
+ <input id="sourceUrl" type="url" inputmode="url" autocomplete="url" placeholder="https://media.example.org/video.mp4">
+ <label class="check"><input id="rights" type="checkbox"><span>أؤكد أنني أملك الفيديو أو لدي إذن صريح باستخدامه وإعادة نشره.</span></label>
+ <div class="notice">تنبيه خصوصية: المستودع عام. رابط المصدر ومدخلات تشغيل المهمة قد تكون ظاهرة في GitHub. استخدم فقط رابطًا عامًا غير سري لفيديو غير حساس. لا تستخدم روابط فيها كلمات مرور أو رموز مؤقتة.</div>
+ <p class="small">المقبول حاليًا: HTTPS مباشر ينتهي بـ MP4 أو MOV أو MKV أو WEBM أو M4V، دون تحويلات أو query string. روابط YouTube وyoutu.be وgooglevideo غير مدعومة.</p>
+ <button id="start">تنزيل ومعالجة الفيديو</button>
+ <button id="clear" class="secondary" type="button">مسح المفتاح والبيانات</button>
+</section>
+
+<section class="card" aria-live="polite">
+ <h2>3. حالة المعالجة والمعاينة</h2>
+ <div id="status" class="status">جاهز لاستقبال رابط فيديو.</div>
+ <div id="runLink" class="small"></div>
+ <video id="preview" controls playsinline preload="metadata" hidden></video>
+ <div id="previewLink" class="row" hidden><a id="openPreview" target="_blank" rel="noopener noreferrer">فتح المعاينة في نافذة مستقلة</a></div>
 </section>
 <section class="card">
- <h2>مسار العمل المستهدف</h2>
- <ol class="steps">
-  <li>أضف طلب الفيديو إلى قائمة Notion وحدد مصدرًا تملك حق استخدامه.</li>
-  <li>ارفع الملف الأصلي عبر قناة رفع خاصة وآمنة إلى عامل المعالجة.</li>
-  <li>ينشئ المحرك مقطعًا رأسيًا مدته المستهدفة 60 ثانية مع ترجمة عربية.</li>
-  <li>شاهد المعاينة بنفسك وصحح العنوان والوصف عند الحاجة.</li>
-  <li>لا يحدث النشر إلا بعد تسجيل موافقتك الصريحة على المعاينة المحددة.</li>
- </ol>
+ <h2>طريقة التشغيل</h2>
+ <p class="muted">الموقع يستخدم GitHub Actions كعامل مؤقت لمعالجة الفيديو، ثم يضع أحدث معاينة على نفس موقع GitHub Pages. لا توجد خدمة دائمة تعمل في الخلفية؛ المعالجة تبدأ فقط عندما تضغط الزر. كل معاينة جديدة تستبدل المعاينة السابقة.</p>
 </section>
-<footer>AutoClips · لا توجد مفاتيح سرية أو بيانات فيديو خاصة مخزنة في هذه الصفحة.</footer>
+<footer>AutoClips · لا يتم نشر أي فيديو إلى YouTube من هذه الصفحة.</footer>
 </main>
+<script>
+(() => {
+const OWNER = "gliadormorapea1-rgb";
+const REPO = "AutoClips-Worker";
+const WORKFLOW = "process-video.yml";
+const API = "https://api.github.com";
+const $ = id => document.getElementById(id);
+let busy = false;
+let previewObjectUrl = null;
+let currentRunUrl = "";
+
+function status(message, kind="") {
+  $("status").textContent = message;
+  $("status").className = "status " + kind;
+}
+function headers(token) {
+  return {"Accept":"application/vnd.github+json","Authorization":"Bearer "+token,"X-GitHub-Api-Version":"2022-11-28"};
+}
+async function api(path, token, options={}) {
+  const response = await fetch(API + path, {...options, headers:{...headers(token),...(options.headers||{})}});
+  if (!response.ok) {
+    let detail = "";
+    try { const data=await response.json(); detail=data.message || data.detail || ""; } catch {}
+    throw new Error(detail || ("GitHub API HTTP " + response.status));
+  }
+  if (response.status === 204) return null;
+  return response.json();
+}
+function validateUrl(value) {
+  let u;
+  try { u = new URL(value); } catch { throw new Error("الرابط غير صحيح."); }
+  if (u.protocol !== "https:" || u.username || u.password || u.search || u.hash || (u.port && u.port !== "443")) {
+    throw new Error("استخدم رابط HTTPS مباشرًا دون بيانات دخول أو query string أو تحويلات مخصصة.");
+  }
+  const host=u.hostname.toLowerCase();
+  const blocked=["youtube.com","youtu.be","googlevideo.com","youtube-nocookie.com"];
+  if (blocked.some(d=>host===d || host.endsWith("."+d))) {
+    throw new Error("روابط YouTube غير مدعومة. استخدم ملف المصدر الأصلي أو رابط تنزيل مباشرًا مصرحًا به.");
+  }
+  if (!/\.(mp4|mov|mkv|webm|m4v)$/i.test(u.pathname)) {
+    throw new Error("امتداد الرابط يجب أن يكون mp4 أو mov أو mkv أو webm أو m4v.");
+  }
+  return u.toString();
+}
+const sleep = ms => new Promise(resolve=>setTimeout(resolve,ms));
+async function latestRunId(token) {
+  const data=await api("/repos/"+OWNER+"/"+REPO+"/actions/workflows/"+WORKFLOW+"/runs?event=workflow_dispatch&branch=main&per_page=1",token);
+  return data.workflow_runs?.[0]?.id || 0;
+}
+async function findNewRun(token, previousId, login) {
+  for (let i=0;i<36;i++) {
+    const data=await api("/repos/"+OWNER+"/"+REPO+"/actions/workflows/"+WORKFLOW+"/runs?event=workflow_dispatch&branch=main&per_page=10",token);
+    const run=(data.workflow_runs||[]).find(r=>r.id>previousId && r.actor?.login===login);
+    if (run) return run;
+    await sleep(5000);
+  }
+  throw new Error("تم إرسال الطلب، لكن GitHub لم يُظهر تشغيلًا جديدًا خلال 3 دقائق. افتح سجل Actions للتحقق.");
+}
+async function waitForRun(token, run) {
+  const started=Date.now();
+  while (Date.now()-started < 46*60*1000) {
+    const current=await api("/repos/"+OWNER+"/"+REPO+"/actions/runs/"+run.id,token);
+    const state=current.status==="completed" ? ("اكتملت المهمة: "+current.conclusion) : ("حالة المهمة: "+current.status);
+    status("رقم التشغيل: "+current.run_number+"\n"+state+"\nجارٍ تجهيز المعاينة...");
+    if (current.status==="completed") {
+      currentRunUrl=current.html_url;
+      $("runLink").innerHTML='<a href="'+current.html_url+'" target="_blank" rel="noopener noreferrer">فتح سجل تشغيل GitHub</a>';
+      if (current.conclusion!=="success") throw new Error("فشلت المعالجة. افتح سجل GitHub لمعرفة الخطوة التي توقفت.");
+      return current;
+    }
+    await sleep(7000);
+  }
+  throw new Error("المعالجة استغرقت أكثر من 46 دقيقة. يمكنك متابعة المهمة من سجل GitHub.");
+}
+async function showPreview(runId) {
+  const metaResponse=await fetch("./previews/latest.json?run="+runId,{cache:"no-store"});
+  if (!metaResponse.ok) throw new Error("اكتملت المعالجة، لكن ملف بيانات المعاينة لم يصل بعد.");
+  const meta=await metaResponse.json();
+  if (String(meta.run_id)!==String(runId)) throw new Error("تم استبدال المعاينة بمهمة أحدث. شغّل الطلب مرة أخرى لعرض أحدث نتيجة.");
+  const src="./previews/latest.mp4?run="+runId;
+  const video=$("preview");
+  if (previewObjectUrl) URL.revokeObjectURL(previewObjectUrl);
+  video.src=src;
+  video.hidden=false;
+  $("openPreview").href=src;
+  $("previewLink").hidden=false;
+  status("المعاينة جاهزة. شاهد الفيديو هنا وراجع الترجمة قبل أي استخدام.", "ok");
+}
+$("start").addEventListener("click", async () => {
+  if (busy) return;
+  let token=$("token").value.trim();
+  const url=$("sourceUrl").value.trim();
+  if (!token) { status("أدخل مفتاح GitHub المحدود أولًا.","error"); return; }
+  if (!$("rights").checked) { status("أكد امتلاك الحقوق أو وجود إذن صريح قبل المعالجة.","error"); return; }
+  let safeUrl;
+  try { safeUrl=validateUrl(url); } catch(e) { status(e.message,"error"); return; }
+  busy=true; $("start").disabled=true; $("preview").hidden=true; $("previewLink").hidden=true; $("runLink").textContent="";
+  $("token").value="";
+  try {
+    status("جارٍ التحقق من صلاحية GitHub...");
+    const me=await api("/user",token);
+    const before=await latestRunId(token);
+    status("تم الاتصال بحساب GitHub: "+me.login+"\nجارٍ إرسال طلب التنزيل والمعالجة...");
+    await api("/repos/"+OWNER+"/"+REPO+"/actions/workflows/"+WORKFLOW+"/dispatches",token,{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({ref:"main",inputs:{source_url:safeUrl,rights_confirmed:"true"}})
+    });
+    status("تم إرسال الطلب. جارٍ انتظار عامل المعالجة...");
+    const run=await findNewRun(token,before,me.login);
+    currentRunUrl=run.html_url;
+    $("runLink").innerHTML='<a href="'+run.html_url+'" target="_blank" rel="noopener noreferrer">فتح سجل تشغيل GitHub</a>';
+    status("بدأت المعالجة. لا تغلق الصفحة إذا أردت متابعة النتيجة هنا.");
+    const finished=await waitForRun(token,run);
+    await showPreview(finished.id);
+  } catch(e) {
+    status("تعذر إكمال الطلب: "+e.message+(currentRunUrl?"\nيمكنك متابعة سجل المهمة من الرابط أسفل الحالة.":""),"error");
+  } finally {
+    token="";
+    busy=false; $("start").disabled=false;
+  }
+});
+$("clear").addEventListener("click",()=>{
+  $("token").value=""; $("sourceUrl").value=""; $("rights").checked=false;
+  $("preview").pause(); $("preview").removeAttribute("src"); $("preview").load(); $("preview").hidden=true;
+  $("previewLink").hidden=true; $("runLink").textContent=""; $("sourceUrl").focus();
+  if (previewObjectUrl) { URL.revokeObjectURL(previewObjectUrl); previewObjectUrl=null; }
+  status("تم مسح بيانات الصفحة.");
+});
+})();
+</script>
 </body>
 </html>

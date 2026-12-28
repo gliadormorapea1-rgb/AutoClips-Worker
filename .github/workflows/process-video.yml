@@ -1,12 +1,17 @@
-name: Process one authorized video (manual)
+name: Process one authorized video from AutoClips site
+run-name: AutoClips preview #${{ github.run_number }}
 
 on:
   workflow_dispatch:
     inputs:
       source_url:
-        description: "Direct public HTTPS video-file URL only; no YouTube page, no query string, no signed/private link"
+        description: "Direct public HTTPS video-file URL; no YouTube page, query string, or signed/private link"
         required: true
         type: string
+      rights_confirmed:
+        description: "Confirm you own the video or have explicit reuse permission"
+        required: true
+        type: boolean
 
 permissions:
   contents: read
@@ -20,14 +25,22 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - name: Explain public-run visibility
+      - name: Confirm rights and explain public-run visibility
+        env:
+          RIGHTS_CONFIRMED: ${{ inputs.rights_confirmed }}
         run: |
-          echo "This is a public repository. Workflow inputs, logs, and artifacts may be visible to repository visitors."
-          echo "Use only non-sensitive public source media and a direct HTTPS file URL without credentials or query tokens."
-          echo "YouTube watch URLs are not supported. No upload or YouTube publishing happens in this workflow."
+          if [ "$RIGHTS_CONFIRMED" != "true" ]; then
+            echo "Rights confirmation is required."
+            exit 1
+          fi
+          echo "This is a public repository. Workflow inputs, logs, and the latest preview may be visible to repository visitors."
+          echo "Use only non-sensitive public source media and a direct HTTPS video-file URL."
+          echo "YouTube watch URLs are not supported. No YouTube publishing happens in this workflow."
 
-      - name: Check out worker
+      - name: Check out worker and site
         uses: actions/checkout@v4
+        with:
+          ref: main
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -55,10 +68,46 @@ jobs:
           mkdir -p output
           python -m autoclips_worker.cli input/authorized-source.* --output-dir output --target-seconds 60 --max-source-seconds 900
 
-      - name: Upload preview artifact
+      - name: Prepare same-site preview
+        run: |
+          mkdir -p site/previews
+          cp output/*.mp4 site/previews/latest.mp4
+          printf '{"run_id":"%s","run_number":"%s"}\n' "$GITHUB_RUN_ID" "$GITHUB_RUN_NUMBER" > site/previews/latest.json
+
+      - name: Upload prepared Pages site
         uses: actions/upload-artifact@v4
         with:
-          name: autoclips-preview-${{ github.run_id }}
-          path: output/*.mp4
+          name: autoclips-pages-${{ github.run_id }}
+          path: site
           if-no-files-found: error
           retention-days: 1
+
+  deploy-preview:
+    needs: process
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    steps:
+      - name: Download prepared Pages site
+        uses: actions/download-artifact@v4
+        with:
+          name: autoclips-pages-${{ github.run_id }}
+          path: site
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - name: Publish preview to the AutoClips website
+        id: deployment
+        uses: actions/deploy-pages@v4
