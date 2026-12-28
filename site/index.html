@@ -43,7 +43,7 @@ footer{color:#7f91b1;font-size:12px;text-align:center;padding:22px 0}[hidden]{di
  <a class="btn secondary" href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">إنشاء مفتاح GitHub محدود</a>
  <label for="token">مفتاح GitHub المؤقت</label>
  <input id="token" type="password" autocomplete="off" placeholder="github_pat_..." aria-describedby="tokenHelp">
- <p id="tokenHelp" class="small">المفتاح يُستخدم داخل هذه الصفحة فقط، ويُمسح من خانة الإدخال عند بدء العملية. لا يُحفظ في الموقع أو Local Storage أو Notion.</p>
+ <p id="tokenHelp" class="small">المفتاح يُستخدم داخل هذه الصفحة فقط، ويُرسل عبر HTTPS إلى بوابة Supabase للتحقق من حسابك وصلاحية المستودع، ثم يُمسح من خانة الإدخال. لا يُحفظ في الموقع أو Local Storage أو Notion.</p>
 </section>
 
 <section class="card">
