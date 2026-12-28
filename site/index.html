@@ -130,12 +130,12 @@ async function uploadPrivateGitBlob(token, file, meta) {
     headers: {"Content-Type":"application/json"},
     body: JSON.stringify({message:"Temporary AutoClips source upload",tree:tree.sha,parents:[]})
   });
+  activeUploadRef = branch;
   await api("/repos/" + OWNER + "/" + UPLOADS_REPO + "/git/refs", token, {
     method: "POST",
     headers: {"Content-Type":"application/json"},
     body: JSON.stringify({ref:"refs/heads/"+branch,sha:commit.sha})
   });
-  activeUploadRef = branch;
   return {branch,blobSha:blob.sha,fileName};
 }
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
