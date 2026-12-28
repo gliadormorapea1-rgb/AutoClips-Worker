@@ -1,11 +1,19 @@
-name: Process one authorized uploaded video from AutoClips
+name: Process one authorized uploaded video from private GitHub storage
 run-name: AutoClips preview #${{ github.run_number }}
 
 on:
   workflow_dispatch:
     inputs:
-      object_path:
-        description: "Opaque path of a private uploaded object; never a URL or token"
+      release_id:
+        description: "Numeric draft release ID in the private uploads repository"
+        required: true
+        type: string
+      asset_id:
+        description: "Numeric release asset ID"
+        required: true
+        type: string
+      file_name:
+        description: "Generated opaque source filename"
         required: true
         type: string
       rights_confirmed:
@@ -25,11 +33,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      SUPABASE_URL: https://psmhgpkgjjmltswwlyvj.supabase.co
-      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-      OBJECT_PATH: ${{ inputs.object_path }}
+      PRIVATE_UPLOADS_TOKEN: ${{ secrets.PRIVATE_UPLOADS_TOKEN }}
+      UPLOADS_REPO: gliadormorapea1-rgb/AutoClips-Private-Uploads
+      RELEASE_ID: ${{ inputs.release_id }}
+      ASSET_ID: ${{ inputs.asset_id }}
+      SOURCE_FILE_NAME: ${{ inputs.file_name }}
     steps:
-      - name: Validate request and required secret
+      - name: Validate request and required private-repository access
         env:
           RIGHTS_CONFIRMED: ${{ inputs.rights_confirmed }}
         run: |
@@ -37,19 +47,22 @@ jobs:
             echo "Rights confirmation is required."
             exit 1
           fi
-          if [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then
-            echo "::error::Missing repository secret SUPABASE_SERVICE_ROLE_KEY."
+          if [ -z "$PRIVATE_UPLOADS_TOKEN" ]; then
+            echo "::error::Missing repository secret PRIVATE_UPLOADS_TOKEN."
             exit 1
           fi
           python - <<'PY'
           import os, re, sys
-          value = os.environ.get("OBJECT_PATH", "")
-          pattern = r"^incoming/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/source\.(mp4|mov|mkv|webm|m4v)$"
-          if not re.fullmatch(pattern, value, re.I):
-              print("Invalid private object path.")
+          for key in ("RELEASE_ID", "ASSET_ID"):
+              if not re.fullmatch(r"[0-9]{1,20}", os.environ.get(key, "")):
+                  print("Invalid private release or asset ID.")
+                  sys.exit(1)
+          name = os.environ.get("SOURCE_FILE_NAME", "")
+          if not re.fullmatch(r"autoclips-[0-9a-f-]{36}\\.(mp4|mov|mkv|webm|m4v)", name, re.I):
+              print("Invalid generated source filename.")
               sys.exit(1)
           PY
-          echo "Private source path validated. The repository input contains no signed URL or upload token."
+          echo "Private release reference validated."
 
       - name: Check out worker and site
         uses: actions/checkout@v4
@@ -71,9 +84,42 @@ jobs:
       - name: Install worker dependencies
         run: python -m pip install --disable-pip-version-check -r requirements.txt
 
-      - name: Download private source from Supabase
+      - name: Download source from private GitHub release asset
         run: |
-          python -m autoclips_worker.download_supabase_source --output-dir input
+          mkdir -p input
+          python - <<'PY'
+          import os, pathlib, re, requests, sys
+          repo = os.environ["UPLOADS_REPO"]
+          asset_id = os.environ["ASSET_ID"]
+          name = os.environ["SOURCE_FILE_NAME"]
+          token = os.environ["PRIVATE_UPLOADS_TOKEN"]
+          url = f"https://api.github.com/repos/{repo}/releases/assets/{asset_id}"
+          response = requests.get(url, headers={
+              "Authorization": "Bearer " + token,
+              "Accept": "application/octet-stream",
+              "X-GitHub-Api-Version": "2022-11-28",
+          }, stream=True, timeout=(20, 120))
+          if response.status_code != 200:
+              print("Private source download failed:", response.status_code, response.text[:300])
+              sys.exit(1)
+          target = pathlib.Path("input") / ("authorized-source." + name.rsplit(".", 1)[1].lower())
+          total = 0
+          with target.open("wb") as out:
+              for chunk in response.iter_content(1024 * 1024):
+                  if not chunk:
+                      continue
+                  total += len(chunk)
+                  if total > 50 * 1024 * 1024:
+                      target.unlink(missing_ok=True)
+                      print("Source exceeds the configured 50 MiB upload limit.")
+                      sys.exit(1)
+                  out.write(chunk)
+          if total < 1:
+              target.unlink(missing_ok=True)
+              print("Downloaded source is empty.")
+              sys.exit(1)
+          print(f"Downloaded private source ({total} bytes) to temporary runner storage.")
+          PY
 
       - name: Create Arabic vertical preview
         run: |
@@ -84,28 +130,23 @@ jobs:
         run: |
           mkdir -p site/previews
           cp output/*.mp4 site/previews/latest.mp4
-          printf '{"run_id":"%s","run_number":"%s"}\n' "$GITHUB_RUN_ID" "$GITHUB_RUN_NUMBER" > site/previews/latest.json
+          printf '{"run_id":"%s","run_number":"%s"}\\n' "$GITHUB_RUN_ID" "$GITHUB_RUN_NUMBER" > site/previews/latest.json
 
-      - name: Delete temporary private source
+      - name: Delete private source release and asset
         if: always()
         continue-on-error: true
         run: |
           python - <<'PY'
-          import os, re, requests, sys
-          path = os.environ.get("OBJECT_PATH", "")
-          if not re.fullmatch(r"incoming/[0-9a-f-]{36}/source\.(mp4|mov|mkv|webm|m4v)", path, re.I):
-              print("Skipping cleanup: object path did not pass validation.")
-              sys.exit(0)
-          key = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "")
-          if not key:
-              print("Cleanup skipped because the repository secret is missing.")
-              sys.exit(0)
-          url = os.environ["SUPABASE_URL"] + "/storage/v1/object/autoclips-incoming/" + path
-          response = requests.delete(url, headers={"apikey": key, "Authorization": "Bearer " + key}, timeout=30)
-          if response.status_code not in (200, 204, 404):
-              print("Source cleanup returned HTTP", response.status_code, response.text[:300])
-              sys.exit(1)
-          print("Temporary source cleanup completed.")
+          import os, requests
+          repo = os.environ["UPLOADS_REPO"]
+          token = os.environ.get("PRIVATE_UPLOADS_TOKEN", "")
+          headers = {"Authorization": "Bearer " + token, "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"}
+          if token:
+              asset = requests.delete(f"https://api.github.com/repos/{repo}/releases/assets/{os.environ['ASSET_ID']}", headers=headers, timeout=30)
+              release = requests.delete(f"https://api.github.com/repos/{repo}/releases/{os.environ['RELEASE_ID']}", headers=headers, timeout=30)
+              print("Private asset cleanup:", asset.status_code, "release cleanup:", release.status_code)
+          else:
+              print("Cleanup skipped: PRIVATE_UPLOADS_TOKEN is unavailable.")
           PY
 
       - name: Upload prepared Pages site
